@@ -1,0 +1,23 @@
+# Exemple de configuration Caddy pour un déploiement sur SERVEUR NU / VPS,
+# où Caddy gère lui-même le certificat HTTPS.
+#
+# ⚠️ Pour un déploiement sur Render, ce n'est PAS ce fichier qui est utilisé :
+#    voir le fichier "Caddyfile" (sans .example), où le HTTPS est géré par
+#    Render en amont et Caddy ne fait que poser les en-têtes de sécurité.
+#
+# Caddy obtient et renouvelle automatiquement un certificat
+# Let's Encrypt pour le domaine indiqué — aucun certificat à gérer à la main.
+# Tout trafic HTTP est automatiquement redirigé vers HTTPS.
+#
+# Usage :
+#   1. Renommer ce fichier en "Caddyfile" et remplacer "votre-domaine.com"
+#      par votre nom de domaine réel (qui doit déjà pointer vers l'IP de
+#      ce serveur).
+#   2. Lancer Streamlit en écoute locale uniquement (voir
+#      .streamlit/config.toml : server.address = "127.0.0.1") pour que
+#      seul Caddy — pas le public — puisse l'atteindre directement.
+#   3. caddy run --config Caddyfile
+
+votre-domaine.com {
+    reverse_proxy localhost:8501
+}

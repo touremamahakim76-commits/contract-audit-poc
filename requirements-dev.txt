@@ -1,0 +1,11 @@
+# Outils de développement / sécurité — non nécessaires pour faire tourner
+# l'application, uniquement pour la maintenance.
+#
+# Scan de vulnérabilités connues dans les dépendances :
+#   pip install -r requirements-dev.txt
+#   pip-audit -r requirements.txt
+#
+# À exécuter régulièrement (ex. avant chaque déploiement) : de nouvelles
+# vulnérabilités sont découvertes en continu, y compris dans des versions
+# déjà installées.
+pip-audit==2.10.1

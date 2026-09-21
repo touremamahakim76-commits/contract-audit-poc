@@ -1,0 +1,34 @@
+# Fichiers à NE JAMAIS copier dans l'image Docker.
+# Secrets, données locales, environnements, cache : tout ce qui ne doit pas
+# se retrouver dans le conteneur déployé.
+
+.env
+.env.*
+!.env.example
+
+auth_config.yaml
+audit.log
+audit.log.*
+demo_audit.log
+demo_audit.log.*
+demo_quota.json
+demo_leads.json
+
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+
+.git/
+.gitignore
+*.md
+!README.md
+
+.streamlit/secrets.toml
+streamlit_live.log
+*.log
+
+.vscode/
+.idea/
+.DS_Store

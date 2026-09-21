@@ -1,0 +1,57 @@
+# Blueprint Render — déploiement de la VERSION DÉMO PUBLIQUE (demo_app.py).
+# Référence du format : https://render.com/docs/blueprint-spec
+#
+# Ce fichier décrit le service à créer. Sur Render : "New +" > "Blueprint",
+# on connecte le dépôt Git, Render lit ce fichier et propose la création.
+#
+# La VERSION COMPLÈTE (app.py, avec authentification) n'est PAS déployée ici.
+# Pour la déployer à la place : voir la note en fin de fichier.
+
+services:
+  - type: web
+    name: audit-contrats-demo
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+
+    # Plan gratuit : 512 Mo de RAM, mise en veille après ~15 min sans trafic
+    # (le premier accès suivant prend ~30 s à réveiller). Suffisant pour une
+    # démo. Passer à "starter" pour un service toujours actif.
+    plan: free
+
+    # Région d'hébergement. "frankfurt" = Union européenne (cohérent RGPD).
+    region: frankfurt
+
+    # Render teste cette URL pour savoir si le service est en ligne.
+    # Streamlit répond "ok" sur /_stcore/health.
+    healthCheckPath: /_stcore/health
+
+    # Redéploiement automatique à chaque push sur la branche suivie.
+    autoDeploy: true
+
+    envVars:
+      # --- À SAISIR DANS LE DASHBOARD RENDER (jamais dans le dépôt Git) ---
+      # sync: false => Render demande la valeur à la création et la garde
+      # chiffrée côté plateforme.
+      - key: GEMINI_API_KEY
+        sync: false
+
+      # Sel utilisé pour hacher les adresses IP dans les journaux.
+      # generateValue: true => Render génère une valeur aléatoire une seule
+      # fois, puis la conserve. Ne jamais la remettre à zéro (cela
+      # invaliderait la correspondance des IP déjà journalisées).
+      - key: IP_HASH_SALT
+        generateValue: true
+
+      # Logs Python en temps réel dans la console Render.
+      - key: PYTHONUNBUFFERED
+        value: "1"
+
+# --------------------------------------------------------------------------
+# Déployer la VERSION COMPLÈTE (app.py) au lieu de la démo :
+#   1. Dans start.sh : remplacer "demo_app.py" par "app.py".
+#   2. Fournir le fichier auth_config.yaml au conteneur (via un Render Disk
+#      ou en le générant au démarrage à partir de variables d'environnement)
+#      — il est exclu de l'image par .dockerignore pour raison de sécurité.
+#   3. Ajouter ici les variables d'environnement nécessaires (cookie, etc.).
+#   4. Prévoir un Render Disk pour persister audit.log entre les redéploiements.
+# --------------------------------------------------------------------------

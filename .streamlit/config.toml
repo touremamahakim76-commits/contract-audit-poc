@@ -1,0 +1,59 @@
+# Configuration serveur — durcissement sécurité.
+# Voir SECURITY.md pour le détail de l'audit.
+#
+# Déploiement (Render / Docker) : ce fichier est copié tel quel dans l'image.
+# Les options liées au reverse proxy (headless, enableCORS, XSRF, port public)
+# sont passées en ligne de commande par start.sh et priment sur ce fichier.
+# Ici on ne garde que ce qui doit rester vrai dans TOUS les cas.
+
+[server]
+
+# Aucun rechargement à chaud en production : le code ne change pas pendant
+# l'exécution, et surveiller l'arborescence consomme des ressources pour rien.
+fileWatcherType = "none"
+# Plafond côté serveur, en complément du contrôle applicatif dans
+# pdf_processor.py / security.py (qui affichent un message d'erreur plus
+# clair côté UI). Doit rester synchronisé avec MAX_PDF_SIZE_BYTES
+# (pdf_processor.py) et security.MAX_PDF_BYTES_FULL.
+maxUploadSize = 20
+
+# N'écoute que sur la machine locale : en production, seul le reverse
+# proxy (Caddy/nginx — voir Caddyfile.example) tournant sur la même
+# machine peut atteindre Streamlit directement ; le public ne peut pas
+# contourner le proxy (et donc le HTTPS) pour taper le port 8501 en clair.
+# Sans effet sur les tests locaux via http://localhost:8501. À commenter
+# temporairement si vous devez tester depuis un autre appareil du réseau
+# local (ex. téléphone) pendant le développement.
+address = "127.0.0.1"
+
+[client]
+# Empêche l'affichage de tracebacks Python complets dans le navigateur en
+# cas d'exception non interceptée (peut exposer des détails internes,
+# potentiellement des fragments de secrets selon le message d'erreur de la
+# librairie qui a échoué). Nos propres erreurs métier restent affichées
+# normalement via st.error(), ce réglage ne les concerne pas.
+# Repasser à "full" temporairement en local si besoin de déboguer.
+showErrorDetails = "none"
+
+[browser]
+# À adapter/retirer lors d'un déploiement (dépend du domaine réel).
+gatherUsageStats = false
+
+# --------------------------------------------------------------------------
+# Thème — palette professionnelle (bleu marine, sobre), clair ET sombre.
+# L'utilisateur bascule entre les deux via le menu ⋮ > Settings > Theme.
+# Pour personnaliser les couleurs d'un cabinet, il suffit de changer les
+# valeurs hexadécimales ci-dessous.
+# --------------------------------------------------------------------------
+
+[theme.light]
+primaryColor = "#1B3A6B"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F2F4F7"
+textColor = "#1A1A1A"
+
+[theme.dark]
+primaryColor = "#5B8DEF"
+backgroundColor = "#0E1420"
+secondaryBackgroundColor = "#1A2233"
+textColor = "#E8EAED"

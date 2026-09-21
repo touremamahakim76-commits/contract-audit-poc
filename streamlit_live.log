@@ -1,0 +1,18 @@
+2026-09-10 13:17:56.464 Uvicorn server started on 127.0.0.1:8501
+
+  You can now view your Streamlit app in your browser.
+
+  URL: http://127.0.0.1:8501
+
+Exception in callback _ProactorBasePipeTransport._call_connection_lost(None)
+handle: <Handle _ProactorBasePipeTransport._call_connection_lost(None)>
+Traceback (most recent call last):
+  File "C:\Users\j\AppData\Local\Programs\Python\Python311\Lib\asyncio\events.py", line 84, in _run
+    self._context.run(self._callback, *self._args)
+  File "C:\Users\j\AppData\Local\Programs\Python\Python311\Lib\asyncio\proactor_events.py", line 165, in _call_connection_lost
+    self._sock.shutdown(socket.SHUT_RDWR)
+ConnectionResetError: [WinError 10054] Une connexion existante a dû être fermée par l’hôte distant
+2026-09-10 13:20:23,848 | user=hakim action=login_success
+2026-09-10 13:23:59,670 | user=hakim action=analysis_requested filename=NDA_accord_confidentialite_test.pdf filesize_bytes=7113 depth=approfondi contract_type=nda
+Direct use of automatic function calling (AFC) in Models.generate_content is not recommended. Instead, we recommend to use AFC in Chat.send_message. Similarly, direct use of AFC in Models.generate_content_stream is not recommended. Instead, we recommend to use AFC in Chat.send_message_stream.
+2026-09-10 13:24:10,429 | user=hakim action=analysis_completed filename=NDA_accord_confidentialite_test.pdf score_risque_global=Élevé contract_type=nda

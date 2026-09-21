@@ -1,0 +1,19 @@
+# Ce fichier est généré/mis à jour automatiquement par `manage_users.py`.
+# Ne le créez pas ni ne le modifiez à la main — utilisez :
+#   python manage_users.py add <username>
+#
+# Le fichier réel (`auth_config.yaml`, sans .example) est ignoré par Git
+# (voir .gitignore) : il contient des mots de passe hashés et la clé secrète
+# de signature des cookies de session, qui ne doivent jamais être commités.
+
+credentials:
+  usernames:
+    jdupont:
+      name: Jean Dupont
+      email: jean.dupont@example.com
+      password: $2b$12$exempledehashbcryptquinestpasunvraimotdepasse
+      logged_in: false
+cookie:
+  name: contract_audit_auth
+  key: exemple-cle-secrete-generee-automatiquement-ne-pas-reutiliser
+  expiry_days: 7

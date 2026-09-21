@@ -1,0 +1,41 @@
+# Caddyfile de PRODUCTION — utilisé par le conteneur Docker (voir Dockerfile).
+#
+# Rôle : recevoir le trafic sur $PORT, poser les en-têtes de sécurité, et
+# relayer vers Streamlit qui écoute en local sur 127.0.0.1:8501.
+#
+# Le HTTPS est géré par Render (proxy en amont) : Caddy ne fait donc PAS de
+# TLS ici (auto_https off). Pour un déploiement sur serveur nu (VPS) où Caddy
+# doit gérer le certificat Let's Encrypt lui-même, voir Caddyfile.example.
+#
+# Les valeurs des en-têtes doivent rester alignées avec
+# security.SECURITY_HEADERS (source de vérité dans le code Python).
+{
+	admin off
+	auto_https off
+	# Le conteneur ne reçoit de trafic QUE via le proxy interne de Render, qui
+	# renseigne X-Forwarded-For : on lui fait confiance pour récupérer la vraie
+	# IP du visiteur (quota : 3 analyses / jour / IP).
+	servers {
+		trusted_proxies static 0.0.0.0/0
+	}
+}
+
+# {$PORT} est fourni par l'environnement (Render) ; 8080 par défaut en local.
+:{$PORT:8080} {
+	encode gzip
+
+	# En-têtes de sécurité (cf. PARTIE 2, point 5).
+	header {
+		X-Frame-Options "DENY"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' wss:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		-Server
+	}
+
+	# Relais vers Streamlit. Caddy gère automatiquement la montée en WebSocket
+	# (indispensable au fonctionnement de Streamlit).
+	reverse_proxy 127.0.0.1:8501 {
+		header_up X-Forwarded-Proto "https"
+	}
+}
