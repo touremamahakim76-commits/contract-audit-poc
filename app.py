@@ -33,6 +33,8 @@ import security
 from pdf_processor import PDFProcessingError, extract_text_from_pdf
 from security import SecurityError
 from analyzer import AnalyzerError, ContractAnalyzer, CONTRACT_TYPES, DEFAULT_CONTRACT_TYPE
+from chat_assistant import ChatAssistant, ChatContext, ChatError, analysis_summary_for_chat
+from legifrance import LegifranceClient
 
 CONTRACT_TYPE_KEYS = list(CONTRACT_TYPES.keys())
 CONTRACT_TYPE_LABELS = {key: data["label"] for key, data in CONTRACT_TYPES.items()}
@@ -297,6 +299,74 @@ def render_analyse_etendue(result: dict) -> None:
             st.write(clause.get("observation", "—"))
 
 
+@st.cache_resource
+def get_legifrance() -> LegifranceClient | None:
+    return LegifranceClient.from_env()
+
+
+def render_contract_chat(filename: str, result: dict, username: str, api_key: str) -> None:
+    """
+    Questions/réponses sur le contrat analysé (chat_assistant, mode "contrat").
+
+    Le texte du contrat est conservé en mémoire de session (``_chat_texts``)
+    uniquement pour ce chat ; il est effacé à la déconnexion / expiration,
+    comme ``analysis_results``.
+    """
+    st.subheader("Questions sur ce contrat")
+    st.caption(
+        "Réponses générées par IA à partir du contrat et des textes officiels "
+        "(si Légifrance est configuré). Les références non vérifiées sont signalées."
+    )
+    text = st.session_state.get("_chat_texts", {}).get(filename)
+    if not text:
+        st.info("Relancez l'analyse de ce contrat pour pouvoir l'interroger.")
+        return
+
+    history = st.session_state.setdefault("_chat_histories", {}).setdefault(filename, [])
+    for msg in history:
+        with st.chat_message(msg["role"]):
+            st.markdown(msg["content"])
+            if msg["role"] == "assistant" and not msg.get("blocked"):
+                st.caption(f"Confiance : {msg.get('confidence', 'faible')}")
+                for w in msg.get("warnings", []):
+                    st.warning(w, icon="⚠️")
+                if msg.get("sources"):
+                    st.caption("Sources : " + " · ".join(f"[{s.ref}]({s.url})" for s in msg["sources"]))
+
+    question = st.chat_input("Question sur ce contrat…", key=f"chat_input_{filename}")
+    if not question:
+        return
+    if not rate_limiter.is_allowed(username):
+        st.error("Limite de requêtes atteinte. Réessayez dans une minute.")
+        return
+
+    model_history = [{"role": m["role"], "content": m["content"]} for m in history]
+    history.append({"role": "user", "content": question})
+    ctx = ChatContext(
+        mode="contrat",
+        document_text=text,
+        contract_type=result.get("_contract_type", ""),
+        analysis_summary=analysis_summary_for_chat(result),
+    )
+    with st.spinner("Rédaction de la réponse…"):
+        try:
+            response = ChatAssistant(api_key=api_key, legifrance=get_legifrance()).answer(
+                question, ctx, model_history
+            )
+        except ChatError as e:
+            history.append({"role": "assistant", "content": str(e), "blocked": True})
+            st.rerun()
+    audit_log.log_event(
+        username, "contract_question", ip=client_ip_hash(),
+        confidence=response.confidence, regenerated=response.regenerated,
+    )
+    history.append({
+        "role": "assistant", "content": response.text, "blocked": response.blocked,
+        "confidence": response.confidence, "warnings": response.warnings, "sources": response.sources,
+    })
+    st.rerun()
+
+
 def get_extracted_text(uploaded_file) -> tuple[str | None, Exception | None]:
     """
     Valide puis extrait le texte d'un PDF, avec mise en cache par fichier
@@ -500,6 +570,12 @@ def run_app(username: str) -> None:
                 continue
 
             result["contract_type_label"] = CONTRACT_TYPE_LABELS[contract_type]
+            result["_contract_type"] = contract_type
+
+            # Seule copie conservée : en mémoire de session, pour le chat sur
+            # ce contrat (effacée à la déconnexion / expiration).
+            st.session_state.setdefault("_chat_texts", {})[filename] = contract_text
+            st.session_state.setdefault("_chat_histories", {}).pop(filename, None)
 
             # Suppression immédiate des données du contrat après analyse.
             forget_contract_data(uploaded_file)
@@ -562,12 +638,13 @@ def run_app(username: str) -> None:
         )
 
     if approfondi_mode:
-        tab_synthese, tab_risques, tab_etendue, tab_reformulations = st.tabs(
-            ["📋 Synthèse", "⚠️ Tableau des risques", "🔍 Analyse étendue", "✍️ Reformulations"]
+        tab_synthese, tab_risques, tab_etendue, tab_reformulations, tab_chat = st.tabs(
+            ["📋 Synthèse", "⚠️ Tableau des risques", "🔍 Analyse étendue", "✍️ Reformulations",
+             "💬 Questions"]
         )
     else:
-        tab_synthese, tab_risques, tab_reformulations = st.tabs(
-            ["📋 Synthèse", "⚠️ Tableau des risques", "✍️ Reformulations"]
+        tab_synthese, tab_risques, tab_reformulations, tab_chat = st.tabs(
+            ["📋 Synthèse", "⚠️ Tableau des risques", "✍️ Reformulations", "💬 Questions"]
         )
         tab_etendue = None
 
@@ -580,6 +657,8 @@ def run_app(username: str) -> None:
             render_analyse_etendue(result)
     with tab_reformulations:
         render_reformulations(result)
+    with tab_chat:
+        render_contract_chat(selected_filename, result, username, api_key)
 
 
 def main() -> None:
@@ -605,7 +684,7 @@ def main() -> None:
         for key in (
             "authentication_status", "username", "name",
             legal_gate.CONSENT_KEY, "_login_logged",
-            "analysis_results", "_text_cache",
+            "analysis_results", "_text_cache", "_chat_texts", "_chat_histories",
         ):
             st.session_state.pop(key, None)
         st.session_state["_session_expired_notice"] = True

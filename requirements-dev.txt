@@ -9,3 +9,8 @@
 # vulnérabilités sont découvertes en continu, y compris dans des versions
 # déjà installées.
 pip-audit==2.10.1
+
+# Tests unitaires et jeu d'évaluation hors ligne :
+#   python -m pytest tests
+#   python eval/run_eval.py
+pytest==9.1.1

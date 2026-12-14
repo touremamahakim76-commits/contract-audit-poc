@@ -14,12 +14,20 @@ set -euo pipefail
 PORT="${PORT:-8080}"
 export PORT
 
-echo "→ Démarrage de Streamlit (interne, port 8501)…"
+# Application servie : demo_app.py par défaut (démo commerciale).
+# APP_ENTRYPOINT=assistant_app.py pour l'assistant juridique public.
+APP_ENTRYPOINT="${APP_ENTRYPOINT:-demo_app.py}"
+case "$APP_ENTRYPOINT" in
+    demo_app.py|assistant_app.py|app.py) ;;
+    *) echo "✗ APP_ENTRYPOINT invalide : $APP_ENTRYPOINT" >&2; exit 1 ;;
+esac
+
+echo "→ Démarrage de Streamlit ($APP_ENTRYPOINT, interne, port 8501)…"
 # Streamlit garde ses protections CORS et XSRF activées (valeurs par défaut) :
 # le navigateur dialogue avec la même origine que la page (l'URL Render), donc
 # rien à désactiver. Caddy transmet l'en-tête Host tel quel, ce qui permet à
 # ces contrôles de fonctionner derrière le proxy.
-streamlit run demo_app.py \
+streamlit run "$APP_ENTRYPOINT" \
     --server.port=8501 \
     --server.address=127.0.0.1 \
     --server.headless=true \

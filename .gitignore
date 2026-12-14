@@ -8,3 +8,6 @@ audit.log
 demo_quota.json
 demo_leads.json
 demo_audit.log
+usage_state.json
+usage_state.tmp
+.pytest_cache/

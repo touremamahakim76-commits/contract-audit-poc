@@ -1,4 +1,4 @@
-# Blueprint Render — déploiement de la VERSION DÉMO PUBLIQUE (demo_app.py).
+# Blueprint Render — déploiement de l'ASSISTANT JURIDIQUE PUBLIC (assistant_app.py).
 # Référence du format : https://render.com/docs/blueprint-spec
 #
 # Ce fichier décrit le service à créer. Sur Render : "New +" > "Blueprint",
@@ -9,7 +9,7 @@
 
 services:
   - type: web
-    name: audit-contrats-demo
+    name: assistant-juridique
     runtime: docker
     dockerfilePath: ./Dockerfile
 
@@ -45,6 +45,38 @@ services:
       # Logs Python en temps réel dans la console Render.
       - key: PYTHONUNBUFFERED
         value: "1"
+
+      # --- Assistant juridique public (assistant_app.py) ---
+      # Application servie par start.sh.
+      - key: APP_ENTRYPOINT
+        value: assistant_app.py
+
+      # Rend BLOQUANTS les contrôles de conformité (compliance.py) :
+      # l'assistant refuse de démarrer si les valeurs ci-dessous manquent.
+      - key: APP_ENV
+        value: production
+
+      # "true" UNIQUEMENT si la facturation est activée sur le projet Google
+      # de la clé (tier payant : Google ne réutilise pas les contenus).
+      - key: GEMINI_PAID_TIER
+        sync: false
+
+      # Mentions légales / RGPD (obligatoires en production).
+      - key: EDITEUR_NOM
+        sync: false
+      - key: EDITEUR_CONTACT
+        sync: false
+      - key: HEBERGEUR
+        value: "Render Services, Inc. — région Francfort (UE)"
+
+      # Optionnels : lien « Parler à un avocat » et textes Légifrance (PISTE).
+      # Laisser vides si non utilisés.
+      - key: LAWYER_CONTACT_URL
+        sync: false
+      - key: PISTE_CLIENT_ID
+        sync: false
+      - key: PISTE_CLIENT_SECRET
+        sync: false
 
 # --------------------------------------------------------------------------
 # Déployer la VERSION COMPLÈTE (app.py) au lieu de la démo :

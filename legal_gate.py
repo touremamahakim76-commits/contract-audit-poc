@@ -18,6 +18,9 @@ CONSENT_KEY = "legal_consent"
 _TITLE = "Avant de commencer — information importante"
 
 _BODY = """
+🤖 **Vous allez utiliser un système d'intelligence artificielle**, et non
+échanger avec un avocat ou un juriste.
+
 Cet outil réalise une **analyse automatisée assistée par intelligence
 artificielle**. Il compare les clauses d'un contrat à une grille de contrôle
 et signale des points d'attention.

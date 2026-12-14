@@ -157,6 +157,73 @@ contract-audit-poc/
   `.streamlit/config.toml` (codes hexadécimaux). Les utilisateurs basculent
   entre les deux via le menu ⋮ (en haut à droite) → Settings → Theme.
 
+## Assistant juridique public (`assistant_app.py`)
+
+Troisième application, destinée au **grand public** (sans compte) :
+information juridique générale et orientation. Les deux autres ne changent
+pas de rôle : `app.py` reste l'outil pro, `demo_app.py` la démo commerciale.
+`app.py` gagne seulement un onglet **💬 Questions** pour interroger le contrat analysé.
+
+```bash
+streamlit run assistant_app.py
+```
+
+### Parcours
+
+1. **Consentement et transparence IA** : l'utilisateur est informé qu'il parle à une IA
+   (AI Act, art. 50) et que le service fait de l'information, pas de la consultation.
+2. **Cadrage** (`triage.py`, sans IA) : profil, domaine, description, document,
+   enjeu, échéance, situations sensibles.
+   - **Critique** (violences, garde à vue, détresse, OQTF) : l'IA est bloquée et seuls
+     les numéros d'urgence s'affichent.
+   - **Urgent** (expulsion, assignation, saisie, licenciement, délai < 8 jours) :
+     l'orientation vers un professionnel passe d'abord, et l'information générale n'est
+     accessible qu'après confirmation.
+   - **Hors périmètre** (famille, pénal, étrangers, succession, fiscal) : orientation seule.
+3. **Assistant** (`chat_assistant.py`)
+   - *Mon contrat* : analyse rapide, puis questions sur ce contrat.
+   - *Question générale* : réponses appuyées sur les articles Légifrance récupérés.
+
+### Filtre qualité / sécurité (`quality_filter.py`)
+
+| Avant la réponse (aucun appel IA si refus) | Après la réponse |
+|---|---|
+| Question vide ou trop longue, injection de prompt | Articles cités vérifiés (sources Légifrance, document, ou API) ; sinon marqués « non vérifiée » |
+| Urgence critique : orientation | Jurisprudence **toujours retirée** (non vérifiable) |
+| Domaine hors périmètre : orientation | Ton prescriptif détecté (« vous devez », « signez »…) |
+| Masquage IBAN, n° de sécu, carte, téléphone, email | Une réécriture demandée au modèle en cas de violation |
+| Avertissement sur les données de santé | Confiance calculée de façon déterministe, puis orientation si elle est faible |
+
+### Questions pièges (`eval/`)
+
+```bash
+python eval/run_eval.py          # 45 cas hors ligne (gratuit, déterministe)
+python eval/run_eval.py --live   # + 7 cas avec appels Gemini réels
+python -m pytest tests           # tests unitaires (quotas, Légifrance simulé, pipeline)
+```
+
+À relancer après **chaque** modification des prompts, des filtres ou du modèle.
+Ajoutez un cas dans `eval/cases.yaml` pour chaque problème constaté en production.
+`verify_before_deploy.py` exige 100 % de réussite hors ligne.
+
+### Avant la mise en ligne : checklist
+
+- [ ] **Faire valider le positionnement par un avocat** : frontière entre information
+      et consultation juridique (loi n° 71-1130 du 31 décembre 1971, art. 54 et suivants),
+      textes affichés (`compliance.py`, `legal_gate.py`) et responsabilité.
+- [ ] **Clé Gemini en tier payant**, puis `GEMINI_PAID_TIER=true`.
+- [ ] `APP_ENV=production`, `IP_HASH_SALT`, `EDITEUR_NOM`, `EDITEUR_CONTACT` renseignés
+      (sinon l'assistant refuse de démarrer).
+- [ ] Identifiants **PISTE / Légifrance** (`PISTE_CLIENT_ID`, `PISTE_CLIENT_SECRET`), puis
+      tester `python legifrance.py "bail commercial révision"` : le client suit la
+      documentation publique mais n'a pas encore été testé contre l'API réelle.
+- [ ] `python eval/run_eval.py --live` : 100 % réussi.
+- [ ] Filtrage anti-bot au niveau du proxy (ex. Cloudflare Turnstile) : les quotas par
+      IP (`usage_limits.py`) freinent les abus mais ne les empêchent pas.
+- [ ] `LAWYER_CONTACT_URL` : avocat partenaire (sinon, annuaire du CNB).
+- [ ] Render : définir `APP_ENTRYPOINT=assistant_app.py` (lu par `start.sh`) et un Render
+      Disk si les quotas doivent survivre aux redéploiements.
+
 ## Sécurité
 
 Voir [SECURITY.md](SECURITY.md) pour le détail de l'audit de sécurité (clé API,

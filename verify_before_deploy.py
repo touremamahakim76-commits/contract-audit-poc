@@ -411,6 +411,44 @@ def check_session_timeout() -> tuple[bool, str]:
 
 
 # ==========================================================================
+# Assistant public (assistant_app.py)
+# ==========================================================================
+
+def check_assistant_compliance_config() -> tuple[bool, str]:
+    """21. Configuration conforme : tier Gemini payant, sel IP, mentions légales."""
+    from dotenv import load_dotenv
+
+    import compliance
+
+    load_dotenv(ROOT / ".env")
+    issues = compliance.deployment_issues()
+    if issues:
+        return False, f"{len(issues)} point(s) — voir compliance.deployment_issues()"
+    return True, ""
+
+
+def check_assistant_eval_offline() -> tuple[bool, str]:
+    """22. Jeu de questions pièges hors ligne : 100 % de réussite exigé."""
+    sys.path.insert(0, str(ROOT))
+    from eval import run_eval
+
+    total, failed = run_eval.run(live=False, verbose=False)
+    if failed:
+        return False, f"{failed}/{total} cas en échec — python eval/run_eval.py"
+    return True, f"{total} cas"
+
+
+def check_assistant_transparency() -> tuple[bool, str]:
+    """23. Transparence IA (AI Act art. 50) affichée à l'entrée et en permanence."""
+    src = _read("assistant_app.py")
+    if "require_consent" not in src or "render_ai_badge" not in src or "AI_DISCLOSURE" not in src:
+        return False, "consentement, bandeau IA ou badge permanent manquant"
+    if "intelligence artificielle" not in _read("legal_gate.py"):
+        return False, "legal_gate.py ne mentionne pas l'IA"
+    return True, ""
+
+
+# ==========================================================================
 # Rapport
 # ==========================================================================
 
@@ -440,6 +478,11 @@ GROUPS = [
         ("IP bloquée après 3 analyses (démo)", check_ip_blocked_after_3),
         ("En-têtes HTTP de sécurité définis", check_security_headers),
         ("Expiration de session (30 min) configurée", check_session_timeout),
+    ]),
+    ("ASSISTANT PUBLIC", [
+        ("Configuration conforme (Gemini payant, sel IP, mentions légales)", check_assistant_compliance_config),
+        ("Questions pièges hors ligne : 100 % réussies", check_assistant_eval_offline),
+        ("Transparence IA (AI Act) affichée", check_assistant_transparency),
     ]),
 ]
 

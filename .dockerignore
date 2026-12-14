@@ -13,6 +13,9 @@ demo_audit.log
 demo_audit.log.*
 demo_quota.json
 demo_leads.json
+usage_state.json
+usage_state.tmp
+tests/
 
 venv/
 .venv/
