@@ -26,6 +26,7 @@ import streamlit_authenticator as stauth
 import audit_log
 import contract_type_detector
 import docx_generator
+import environment_view
 import legal_gate
 import rate_limiter
 import report_generator
@@ -650,6 +651,7 @@ def run_app(username: str) -> None:
 
     with tab_synthese:
         render_synthese(result)
+        environment_view.render_environment(result, expanded=True)
     with tab_risques:
         render_tableau_risques(result)
     if tab_etendue is not None:

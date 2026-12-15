@@ -308,6 +308,142 @@ CONTRACT_TYPES = {
 
 DEFAULT_CONTRACT_TYPE = "general"
 
+# --------------------------------------------------------------------------
+# Volet environnemental — INFORMATIF : n'entre ni dans le score pondéré ni
+# dans le score de risque global. Ces obligations dépendent souvent d'un
+# seuil ou d'une condition (surface, type de produit…) : un point absent
+# n'est donc pas forcément un manquement, d'où le statut « Non applicable ».
+#
+# Contenu juridique vérifié en décembre 2026 (sources : Légifrance,
+# service-public.fr, ministère de la Transition écologique). À FAIRE RELIRE
+# par un juriste et à mettre à jour quand les textes évoluent (transposition
+# de la directive (UE) 2024/825 en cours, calendrier des logements
+# énergivores susceptible d'être modifié).
+# --------------------------------------------------------------------------
+
+ENVIRONMENT_STATUSES = ["Traité", "Incomplet", "Absent", "Non applicable"]
+
+_ENV_CLAUSE_RSE = (
+    "Engagements environnementaux des parties : réduction de l'impact de la "
+    "prestation (énergie, transport, matériaux), respect des normes "
+    "environnementales applicables, et répercussion de ces engagements aux "
+    "sous-traitants. Particulièrement attendu quand l'une des parties est soumise "
+    "au reporting de durabilité ou à un devoir de vigilance sur sa chaîne de valeur."
+)
+
+ENVIRONMENT_POINTS = {
+    "bail_commercial": {
+        "Annexe environnementale (« bail vert »)": (
+            "Obligatoire pour les baux de locaux de PLUS DE 2 000 m² à usage de bureaux "
+            "ou de commerces (Code de l'environnement, art. L125-9) : bailleur et "
+            "preneur s'y communiquent les informations utiles sur les équipements et "
+            "les consommations d'énergie et d'eau des locaux, font périodiquement le "
+            "bilan de leur performance énergétique et environnementale, et peuvent "
+            "convenir d'un programme d'actions pour l'améliorer. Non applicable "
+            "sous ce seuil (facultative mais recommandée)."
+        ),
+        "Éco Énergie Tertiaire (« décret tertiaire »)": (
+            "Pour les bâtiments ou parties de bâtiments à usage tertiaire d'au moins "
+            "1 000 m², propriétaires ET preneurs doivent réduire progressivement la "
+            "consommation d'énergie finale (−40 % en 2030, −50 % en 2040, −60 % en "
+            "2050 par rapport à une année de référence) et déclarer les consommations "
+            "sur la plateforme OPERAT. Le bail devrait répartir ces obligations : "
+            "travaux, déclarations, partage des coûts et des données."
+        ),
+        "Diagnostic de performance énergétique (DPE)": (
+            "Le DPE fait en principe partie des diagnostics à annexer au bail. "
+            "Vérifier qu'il est mentionné ou annexé, et sa date de validité."
+        ),
+    },
+    "prestation": {
+        "Clause environnementale / RSE": _ENV_CLAUSE_RSE,
+        "Déchets et fin de vie du matériel": (
+            "Si la prestation produit des déchets ou fournit du matériel "
+            "(équipements, consommables, électronique) : qui collecte, reprend, "
+            "recycle ou élimine, et à quels frais. Non applicable à une prestation "
+            "purement intellectuelle."
+        ),
+    },
+    "cgv_cgu": {
+        "Allégations environnementales": (
+            "Si le document ou les produits revendiquent une qualité écologique "
+            "(« écologique », « vert », « durable », « neutre en carbone »…), "
+            "l'allégation doit être précise, justifiée et vérifiable : une allégation "
+            "vague ou non démontrée constitue une pratique commerciale trompeuse "
+            "(Code de la consommation). Le droit européen (directive (UE) 2024/825, "
+            "applicable depuis le 27 septembre 2026, transposition française en "
+            "cours) interdit les allégations environnementales génériques non "
+            "démontrées. Aucune allégation = « Non applicable »."
+        ),
+        "Durabilité, réparabilité et pièces détachées": (
+            "Pour les produits concernés (notamment électriques et électroniques), "
+            "la loi AGEC impose d'informer le consommateur sur la réparabilité ou "
+            "la durabilité et sur la disponibilité des pièces détachées. Non "
+            "applicable à un service ou à des produits non concernés."
+        ),
+    },
+    "general": {
+        "Clause environnementale / RSE": _ENV_CLAUSE_RSE,
+    },
+}
+
+
+def _environment_points(contract_type: str) -> dict:
+    return ENVIRONMENT_POINTS.get(contract_type, {})
+
+
+def _environment_schema(contract_type: str, depth: str) -> dict:
+    sentences = "1 phrase" if depth == "rapide" else "2 à 3 phrases"
+    return {
+        "type": "array",
+        "description": (
+            "Volet environnemental, informatif : n'influence PAS le score de risque."
+        ),
+        "items": {
+            "type": "object",
+            "properties": {
+                "nom": {"type": "string", "enum": list(_environment_points(contract_type))},
+                "statut": {"type": "string", "enum": ENVIRONMENT_STATUSES},
+                "observation": {
+                    "type": "string",
+                    "description": (
+                        f"{sentences} : ce que prévoit le contrat sur ce point, ou "
+                        "pourquoi il ne s'applique pas."
+                    ),
+                },
+            },
+            "required": ["nom", "statut", "observation"],
+            "additionalProperties": False,
+        },
+    }
+
+
+def _add_environment_to_schema(schema: dict, contract_type: str, depth: str) -> dict:
+    if _environment_points(contract_type):
+        schema["properties"]["volet_environnemental"] = _environment_schema(contract_type, depth)
+        schema["required"].append("volet_environnemental")
+    return schema
+
+
+# Fusion multi-sections : la section la plus informative fait foi.
+_ENV_STATUS_PRIORITY = {"Traité": 0, "Incomplet": 1, "Non applicable": 2, "Absent": 3}
+
+
+def merge_environment(chunk_results: list[dict], contract_type: str) -> list[dict]:
+    merged = []
+    for name, description in _environment_points(contract_type).items():
+        candidates = [
+            item
+            for chunk_result in chunk_results
+            for item in chunk_result.get("volet_environnemental", [])
+            if item.get("nom") == name and item.get("statut") in _ENV_STATUS_PRIORITY
+        ]
+        if candidates:
+            merged.append(min(candidates, key=lambda i: _ENV_STATUS_PRIORITY[i["statut"]]))
+        else:
+            merged.append({"nom": name, "statut": "Absent", "observation": description})
+    return merged
+
 
 def _playbook(contract_type: str) -> dict:
     return CONTRACT_TYPES[contract_type]["playbook"]
@@ -343,7 +479,7 @@ def compute_weighted_score(clauses: list[dict], contract_type: str) -> float:
 
 def _build_rapide_schema(contract_type: str) -> dict:
     clause_names = list(_clause_display_names(contract_type).values())
-    return {
+    schema = {
         "type": "object",
         "properties": {
             "synthese": {
@@ -371,12 +507,13 @@ def _build_rapide_schema(contract_type: str) -> dict:
         "required": ["synthese", "score_risque_global", "clauses"],
         "additionalProperties": False,
     }
+    return _add_environment_to_schema(schema, contract_type, "rapide")
 
 
 def _build_approfondi_schema(contract_type: str) -> dict:
     clause_names = list(_clause_display_names(contract_type).values())
     standard_names = list(CONTRACT_TYPES[contract_type]["standard_clauses"].keys())
-    return {
+    schema = {
         "type": "object",
         "properties": {
             "synthese": {
@@ -473,6 +610,7 @@ def _build_approfondi_schema(contract_type: str) -> dict:
         ],
         "additionalProperties": False,
     }
+    return _add_environment_to_schema(schema, contract_type, "approfondi")
 
 
 SYSTEM_PROMPT = """Tu es un assistant juridique spécialisé dans l'audit de contrats B2B \
@@ -716,7 +854,7 @@ class ContractAnalyzer:
                     {"nom": display_name, "niveau_risque": "Élevé", "clause_trouvee": False}
                 )
 
-        return {
+        merged = {
             "synthese": (
                 f"Contrat analysé en {num_chunks} sections. "
                 f"{sum(1 for c in merged_clauses if c['niveau_risque'] == 'Élevé')} "
@@ -725,6 +863,9 @@ class ContractAnalyzer:
             "score_risque_global": _compute_global_score(merged_clauses),
             "clauses": merged_clauses,
         }
+        if _environment_points(contract_type):
+            merged["volet_environnemental"] = merge_environment(chunk_results, contract_type)
+        return merged
 
     def _merge_approfondi(
         self, chunk_results: list[dict], num_chunks: int, contract_type: str
@@ -802,13 +943,16 @@ class ContractAnalyzer:
         for chunk_result in chunk_results:
             merged_additional.extend(chunk_result.get("clauses_additionnelles_detectees", []))
 
-        return {
+        merged = {
             "synthese": _build_synthese_approfondi(merged_clauses, num_chunks),
             "score_risque_global": _compute_global_score(merged_clauses),
             "clauses": merged_clauses,
             "clauses_additionnelles_detectees": merged_additional,
             "clauses_standards": merged_standards,
         }
+        if _environment_points(contract_type):
+            merged["volet_environnemental"] = merge_environment(chunk_results, contract_type)
+        return merged
 
 
 def _neutralize_delimiter_injection(contract_text: str) -> str:
@@ -867,6 +1011,27 @@ def _build_user_prompt(
             "de risque. Synthèse en 3 phrases maximum."
         )
 
+    environment_note = ""
+    env_points = _environment_points(contract_type)
+    if env_points:
+        env_lines = "\n".join(f"- {name} : {desc}" for name, desc in env_points.items())
+        environment_note = (
+            "\n\nVolet environnemental (champ volet_environnemental) — INFORMATIF, il "
+            "n'influence PAS le niveau de risque des clauses ni le score global. Pour "
+            "chaque point ci-dessous, donne un statut :\n"
+            "- « Traité » : le contrat traite le point de façon satisfaisante ;\n"
+            "- « Incomplet » : le point est abordé mais de façon vague ou partielle ;\n"
+            "- « Absent » : le point s'applique (ou son application ne peut pas être "
+            "exclue) mais le contrat n'en dit rien — précise alors dans l'observation "
+            "ce qu'il faut vérifier ;\n"
+            "- « Non applicable » : le texte montre que la condition d'application "
+            "n'est pas remplie (ex. surface inférieure au seuil, prestation purement "
+            "intellectuelle, aucune allégation écologique).\n"
+            "Ne cite aucun article de loi qui ne figure pas dans la description du "
+            "point ou dans le contrat.\n"
+            f"{env_lines}"
+        )
+
     context_note = ""
     if chunk_context is not None:
         index, total = chunk_context
@@ -883,6 +1048,7 @@ def _build_user_prompt(
         "Voici le playbook de contrôle à appliquer :\n"
         f"{playbook_lines}"
         f"{depth_note}"
+        f"{environment_note}"
         f"{context_note}\n\n"
         "Voici le texte du contrat à analyser :\n"
         "<<<DEBUT_CONTRAT>>>\n"

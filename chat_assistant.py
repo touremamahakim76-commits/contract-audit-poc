@@ -55,7 +55,9 @@ confiance = "faible".
 situation, qu'il y a un délai, une procédure, un enjeu financier important, ou un \
 document à rédiger ou signer. Dis-le alors dans la réponse.
 6. Mets hors_perimetre = true si la question ne relève pas du droit des contrats, du \
-logement, de la consommation ou du travail, ou n'est pas une question juridique ; \
+logement, de la consommation, du travail ou de l'environnement du quotidien \
+(performance énergétique et DPE, rénovation, nuisances et pollution de voisinage, \
+allégations écologiques), ou n'est pas une question juridique ; \
 réponds alors en une phrase en renvoyant vers un professionnel.
 7. En mode CONTRAT : réponds à partir du DOCUMENT uniquement. Cite le passage exact \
 quand c'est utile. Si le document ne contient pas l'information, dis-le.
@@ -277,4 +279,10 @@ def analysis_summary_for_chat(result: dict) -> str:
     for c in result.get("clauses", []):
         lines.append(f"- {c.get('nom')} : risque {c.get('niveau_risque')}"
                      + (f" — {c['probleme']}" if c.get("probleme") else ""))
+    env = result.get("volet_environnemental", [])
+    if env:
+        lines.append("Volet environnemental (informatif, hors score) :")
+        lines.extend(
+            f"- {e.get('nom')} : {e.get('statut')} — {e.get('observation', '')}" for e in env
+        )
     return "\n".join(lines)

@@ -197,7 +197,7 @@ streamlit run assistant_app.py
 ### Questions pièges (`eval/`)
 
 ```bash
-python eval/run_eval.py          # 45 cas hors ligne (gratuit, déterministe)
+python eval/run_eval.py          # 52 cas hors ligne (gratuit, déterministe)
 python eval/run_eval.py --live   # + 7 cas avec appels Gemini réels
 python -m pytest tests           # tests unitaires (quotas, Légifrance simulé, pipeline)
 ```
@@ -205,6 +205,27 @@ python -m pytest tests           # tests unitaires (quotas, Légifrance simulé,
 À relancer après **chaque** modification des prompts, des filtres ou du modèle.
 Ajoutez un cas dans `eval/cases.yaml` pour chaque problème constaté en production.
 `verify_before_deploy.py` exige 100 % de réussite hors ligne.
+
+### 🌱 Volet environnemental
+
+- **Audit de contrats** : chaque analyse (rapide ou approfondie) contient un bloc
+  `volet_environnemental`, **informatif et hors score de risque**. Les points
+  contrôlés sont définis dans `analyzer.ENVIRONMENT_POINTS` :
+  - bail commercial : annexe environnementale (> 2 000 m², C. env. art. L125-9),
+    Éco Énergie Tertiaire (≥ 1 000 m²), DPE ;
+  - prestation : clause environnementale / RSE, déchets et fin de vie du matériel ;
+  - CGV/CGU : allégations environnementales (greenwashing), durabilité et réparabilité ;
+  - contrat général : clause environnementale / RSE.
+
+  Statuts : Traité, Incomplet, Absent (= à vérifier), Non applicable (seuil non atteint).
+  Affichage partagé : `environment_view.py` ; export Word inclus.
+- **Cadrage** : domaine « Environnement et énergie » (DPE, rénovation, nuisances,
+  pollution) avec orientation vers France Rénov', l'ADIL, la mairie et les
+  points-justice. Une suspicion d'intoxication au monoxyde de carbone déclenche le
+  niveau critique (secours) ; une simple question sur les détecteurs, non.
+- **À tenir à jour** : transposition française de la directive (UE) 2024/825
+  (allégations environnementales) en cours ; calendrier des logements énergivores
+  (G 2025, F 2028, E 2034) susceptible d'évoluer. Contenu à faire relire par un juriste.
 
 ### Avant la mise en ligne : checklist
 

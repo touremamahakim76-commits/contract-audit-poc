@@ -87,6 +87,25 @@ R = {
         "3939",
         "https://www.service-public.fr",
     ),
+    # --- Environnement et énergie ---
+    "intoxication_co": Resource(
+        "Suspicion d'intoxication au monoxyde de carbone",
+        "Maux de tête, nausées, plusieurs personnes malades dans le même logement : "
+        "aérez, arrêtez les appareils à combustion, sortez et appelez les secours.",
+        "18 ou 112",
+    ),
+    "france_renov": Resource(
+        "France Rénov'",
+        "Service public de la rénovation de l'habitat : DPE, travaux, aides "
+        "(conseil gratuit, prix d'un appel local)",
+        "0 808 800 700",
+        "https://france-renov.gouv.fr",
+    ),
+    "mairie": Resource(
+        "Mairie",
+        "Nuisances (bruit, odeurs), insalubrité ou pollution locale : le maire "
+        "exerce des pouvoirs de police en matière de tranquillité et de salubrité",
+    ),
 }
 
 # --------------------------------------------------------------------------
@@ -118,6 +137,10 @@ DOMAINS = {
         ("signalconso", "point_justice", "service_public"),
     ),
     "travail": Domain("Travail (contrat, salaire, rupture)", True, ("point_justice", "avocat")),
+    "environnement": Domain(
+        "Environnement et énergie (DPE, rénovation, nuisances, pollution)", True,
+        ("france_renov", "adil", "mairie", "point_justice"),
+    ),
     "autre_contrat": Domain("Autre contrat ou obligation", True, ("point_justice", "avocat")),
     # Hors périmètre : enjeux trop lourds ou trop personnels pour une
     # information générale automatisée. Orientation directe.
@@ -185,6 +208,12 @@ _TEXT_SIGNALS = [
      ("suicide", "urgence_112"), "détresse exprimée"),
     (r"\b(frapp\w*|violen\w*|me bat\b|nous bat\b|battue?s?\b|menace de mort)", "critique",
      ("urgence_112", "violences", "enfance"), "violences ou menaces"),
+    # Signes d'intoxication seulement : une question sur l'obligation
+    # d'installer un détecteur de monoxyde ne doit pas être bloquée.
+    (r"\bintoxi\w*.{0,40}\b(monoxyde|co)\b"
+     r"|\bmonoxyde\b.{0,60}\b(malades?|maux de tete|mal a la tete|nausee\w*|vomi\w*|evanoui\w*|"
+     r"sonne\w*|declench\w*)\b", "critique",
+     ("intoxication_co", "urgence_112"), "risque d'intoxication au monoxyde de carbone"),
     (r"\bharcel\w*", "urgent",
      ("point_justice", "defenseur_droits", "avocat"), "harcèlement"),
     (r"\bgarde a vue\b|\bgav\b|\bdefere\w*\b", "critique",

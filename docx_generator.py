@@ -122,6 +122,22 @@ def generate_docx_report(result: dict, contract_filename: str, analyzed_by: str)
             row[1].text = "Oui" if clause.get("presente") else "Non"
             row[2].text = clause.get("observation", "")
 
+    # --- Volet environnemental (informatif, hors score) ----------------------
+    volet_env = result.get("volet_environnemental", [])
+    if volet_env:
+        _add_heading(doc, "Volet environnemental (informatif, hors score)")
+        table = doc.add_table(rows=1, cols=3)
+        table.style = "Light Grid Accent 1"
+        hdr = table.rows[0].cells
+        hdr[0].text = "Point"
+        hdr[1].text = "Statut"
+        hdr[2].text = "Observation"
+        for item in volet_env:
+            row = table.add_row().cells
+            row[0].text = item.get("nom", "")
+            row[1].text = item.get("statut", "")
+            row[2].text = item.get("observation", "")
+
     # --- Clauses additionnelles détectées ------------------------------------
     clauses_additionnelles = result.get("clauses_additionnelles_detectees", [])
     if clauses_additionnelles:

@@ -29,6 +29,7 @@ from dotenv import load_dotenv
 import audit_log
 import compliance
 import contract_type_detector
+import environment_view
 import legal_gate
 import quality_filter
 import security
@@ -392,6 +393,7 @@ def render_contract_tab(situation: triage.Situation) -> None:
             statut = "trouvée" if c.get("clause_trouvee", True) else "absente"
             st.markdown(f"{RISK_EMOJI.get(c.get('niveau_risque'), '⚪')} **{c.get('nom')}** — "
                         f"{c.get('niveau_risque')} ({statut})")
+    environment_view.render_environment(result)
     st.caption("Le contrat reste en mémoire pendant votre session pour répondre à vos questions, "
                "puis il est effacé. Il n'est jamais enregistré sur disque.")
     if st.button("Changer de contrat"):
