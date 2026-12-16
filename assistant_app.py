@@ -30,6 +30,7 @@ import audit_log
 import compliance
 import contract_type_detector
 import environment_view
+import guide
 import legal_gate
 import quality_filter
 import security
@@ -121,6 +122,9 @@ def render_sidebar() -> None:
             render_resources([triage.R["point_justice"], triage.R["service_public"],
                               triage.R["aide_juridictionnelle"]])
         st.divider()
+        if st.button("📖 Guide d'utilisation", use_container_width=True):
+            st.session_state["a_view"] = "guide"
+            st.rerun()
         if st.button("🔄 Recommencer", use_container_width=True):
             reset_session()
             st.rerun()
@@ -446,6 +450,12 @@ def main() -> None:
             st.session_state.pop("a_view")
             st.rerun()
         compliance.render_privacy_page()
+        return
+    if st.session_state.get("a_view") == "guide":
+        guide.render_guide(intro=False)
+        return
+    if not st.session_state.get(guide.GUIDE_SEEN_KEY):
+        guide.render_guide(intro=True)
         return
 
     if not os.getenv("GEMINI_API_KEY"):
