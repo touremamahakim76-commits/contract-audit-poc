@@ -34,6 +34,9 @@ address = "127.0.0.1"
 # normalement via st.error(), ce réglage ne les concerne pas.
 # Repasser à "full" temporairement en local si besoin de déboguer.
 showErrorDetails = "none"
+# Barre d'outils réduite : pas de bouton « Deploy » ni d'options de
+# développeur face aux visiteurs.
+toolbarMode = "minimal"
 
 [browser]
 # À adapter/retirer lors d'un déploiement (dépend du domaine réel).

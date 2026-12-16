@@ -35,6 +35,7 @@ import legal_gate
 import quality_filter
 import security
 import triage
+import ui_theme
 import usage_limits
 from analyzer import CONTRACT_TYPES, AnalyzerError, ContractAnalyzer
 from chat_assistant import ChatAssistant, ChatContext, ChatError, analysis_summary_for_chat
@@ -112,7 +113,7 @@ def render_resources(resources: list[triage.Resource]) -> None:
 
 def render_sidebar() -> None:
     with st.sidebar:
-        st.header("⚖️ Assistant juridique")
+        ui_theme.render_brand()
         compliance.render_ai_badge()
         used = usage_limits.used_today(client_hash())
         st.caption(f"Réponses utilisées aujourd'hui : {used} / {usage_limits.MAX_DAILY_AI_CALLS_PER_CLIENT}")
@@ -430,6 +431,7 @@ def render_general_tab(situation: triage.Situation) -> None:
 # --------------------------------------------------------------------------
 
 def main() -> None:
+    ui_theme.apply_theme()
     now = time.time()
     if security.is_session_expired(st.session_state.get("_last_activity"), now):
         reset_session(keep_consent=False)
@@ -438,6 +440,8 @@ def main() -> None:
 
     if not compliance.enforce_deployment_compliance():
         return
+    if not st.session_state.get(legal_gate.CONSENT_KEY):
+        ui_theme.render_brand()
     if not legal_gate.require_consent():
         return
     if st.session_state.pop("_expired_notice", False):

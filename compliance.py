@@ -29,9 +29,12 @@ Variables d'environnement lues ici (voir .env.example) :
     LAWYER_CONTACT_URL   Lien « Parler à un avocat » (partenaire, annuaire…).
 """
 
+import logging
 import os
 
 import streamlit as st
+
+_log = logging.getLogger(__name__)
 
 # --------------------------------------------------------------------------
 # Textes affichés
@@ -122,11 +125,10 @@ def enforce_deployment_compliance() -> bool:
             "conforme. Contactez l'éditeur du service."
         )
         return False
-    with st.sidebar:
-        with st.expander("⚠️ Configuration non conforme (dev)", expanded=False):
-            for issue in issues:
-                st.caption(f"• {issue}")
-            st.caption("Bloquant si APP_ENV=production.")
+    # Hors production : avertissement dans les journaux du serveur uniquement.
+    # Les visiteurs n'ont pas à voir un message technique qui ne les concerne pas.
+    for issue in issues:
+        _log.warning("Configuration non conforme (bloquant si APP_ENV=production) : %s", issue)
     return True
 
 
