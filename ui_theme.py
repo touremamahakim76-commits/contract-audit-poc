@@ -182,6 +182,8 @@ h1, h2, h3 {{ letter-spacing: -0.02em; }}
 .element-container:has(iframe[height="0"]),
 [data-testid="stElementContainer"]:has(iframe[height="0"]) {{ display: none; }}
 @media (max-width: 640px) {{
+  .stApp h1 {{ font-size: 2rem !important; line-height: 1.15 !important; }}
+  .block-container {{ padding-top: 1.2rem; }}
   .aj-hero {{ padding: 1.7rem 1.3rem; }}
   .aj-hero-mark {{ display: none; }}
 }}
