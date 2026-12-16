@@ -263,6 +263,218 @@ CONTRACT_TYPES = {
             **_UNIVERSAL_STANDARDS,
         },
     },
+    # --- Contrats de particuliers ------------------------------------------
+    # Règles vérifiées en décembre 2026 (loi n° 89-462 du 6 juillet 1989,
+    # Code du travail, Code de la consommation). À faire relire par un juriste.
+    "bail_habitation": {
+        "label": "Bail d'habitation (location d'un logement)",
+        "playbook": {
+            "duree": {
+                "display": "Durée du bail",
+                "rule": (
+                    "Logement vide : 3 ans minimum si le bailleur est une personne "
+                    "physique, 6 ans s'il s'agit d'une personne morale. Logement meublé : "
+                    "1 an minimum (9 mois pour un étudiant, sans reconduction)."
+                ),
+            },
+            "loyer": {
+                "display": "Loyer et révision",
+                "rule": (
+                    "Le montant du loyer, ses modalités de paiement et, s'il y en a une, "
+                    "la clause de révision annuelle fondée sur l'indice de référence des "
+                    "loyers (IRL) avec son trimestre de référence doivent être précisés. "
+                    "Dans les communes soumises à l'encadrement des loyers, le bail "
+                    "mentionne le loyer de référence et le loyer de référence majoré."
+                ),
+            },
+            "depot_garantie": {
+                "display": "Dépôt de garantie",
+                "rule": (
+                    "Au plus 1 mois de loyer hors charges (logement vide) ou 2 mois "
+                    "(meublé). Restitution dans 1 mois si l'état des lieux de sortie est "
+                    "conforme à celui d'entrée, 2 mois sinon."
+                ),
+            },
+            "charges": {
+                "display": "Charges locatives",
+                "rule": (
+                    "Charges sous forme de provisions avec régularisation annuelle, ou de "
+                    "forfait (seulement en meublé ou en colocation). Seules les charges "
+                    "récupérables fixées par décret peuvent être demandées au locataire."
+                ),
+            },
+            "clauses_interdites": {
+                "display": "Clauses interdites",
+                "rule": (
+                    "Le bail ne doit contenir aucune clause interdite par l'article 4 de "
+                    "la loi du 6 juillet 1989 (réputée non écrite), par exemple : imposer "
+                    "le prélèvement automatique, facturer l'envoi des quittances, prévoir "
+                    "des pénalités en cas de manquement, interdire d'héberger des proches, "
+                    "ou rendre les locataires collectivement responsables des dégradations "
+                    "des parties communes."
+                ),
+            },
+            "diagnostics": {
+                "display": "Diagnostics annexés",
+                "rule": (
+                    "Le dossier de diagnostic technique doit être annexé : notamment le "
+                    "DPE, l'état des risques, le constat de risque d'exposition au plomb "
+                    "pour les logements construits avant 1949, et les diagnostics "
+                    "électricité et gaz pour les installations de plus de 15 ans."
+                ),
+            },
+        },
+        "weights": {
+            "duree": 15, "loyer": 20, "depot_garantie": 20, "charges": 15,
+            "clauses_interdites": 20, "diagnostics": 10,
+        },
+        "standard_clauses": {
+            "État des lieux d'entrée": (
+                "Établi contradictoirement à la remise des clés et joint au bail : il "
+                "sert de référence pour la restitution du dépôt de garantie."
+            ),
+            "Notice d'information": (
+                "Document officiel résumant les droits et obligations des parties, à "
+                "joindre au bail."
+            ),
+            "Assurance habitation": (
+                "Le locataire doit s'assurer contre les risques locatifs et en justifier "
+                "chaque année à la demande du bailleur."
+            ),
+            "Clause résolutoire": (
+                "Ne peut viser que certains manquements (loyer ou charges impayés, dépôt "
+                "de garantie non versé, défaut d'assurance, troubles de voisinage "
+                "constatés par une décision de justice)."
+            ),
+        },
+    },
+    "contrat_travail": {
+        "label": "Contrat de travail",
+        "playbook": {
+            "nature_duree": {
+                "display": "Nature du contrat (CDI / CDD)",
+                "rule": (
+                    "Le CDI est la règle. Un CDD doit être écrit, indiquer un motif précis "
+                    "autorisé par la loi (remplacement, accroissement temporaire "
+                    "d'activité…) et son terme ; à défaut, il peut être requalifié en CDI."
+                ),
+            },
+            "periode_essai": {
+                "display": "Période d'essai",
+                "rule": (
+                    "En CDI, durée maximale : 2 mois (ouvriers et employés), 3 mois "
+                    "(agents de maîtrise et techniciens), 4 mois (cadres). Un seul "
+                    "renouvellement, seulement si un accord de branche étendu le prévoit "
+                    "et si le contrat le mentionne."
+                ),
+            },
+            "remuneration": {
+                "display": "Rémunération",
+                "rule": (
+                    "Salaire au moins égal au SMIC et aux minima de la convention "
+                    "collective ; éléments variables (primes, commissions) définis avec "
+                    "des critères précis."
+                ),
+            },
+            "duree_travail": {
+                "display": "Durée du travail",
+                "rule": (
+                    "Durée du travail précisée (35 heures par semaine par défaut). Un "
+                    "forfait en heures ou en jours exige une convention individuelle écrite "
+                    "et, pour le forfait jours, un accord collectif qui le permet."
+                ),
+            },
+            "non_concurrence": {
+                "display": "Clause de non-concurrence",
+                "rule": (
+                    "Si elle existe : limitée dans le temps, dans l'espace et à l'activité "
+                    "du salarié, et assortie d'une contrepartie financière. Sans "
+                    "contrepartie, elle est en principe nulle. Absente : risque faible."
+                ),
+            },
+            "convention_poste": {
+                "display": "Poste et convention collective",
+                "rule": (
+                    "Fonctions, qualification, lieu de travail et convention collective "
+                    "applicable clairement mentionnés."
+                ),
+            },
+        },
+        "weights": {
+            "nature_duree": 20, "periode_essai": 20, "remuneration": 20,
+            "duree_travail": 15, "non_concurrence": 15, "convention_poste": 10,
+        },
+        "standard_clauses": {
+            "Clause de mobilité": (
+                "Si elle existe, elle doit définir précisément la zone géographique."
+            ),
+            "Congés payés": "Rappel des droits à congés payés (2,5 jours ouvrables par mois).",
+            "Préavis": "Rappel des préavis de démission et de licenciement applicables.",
+        },
+    },
+    "devis_travaux": {
+        "label": "Devis de travaux (artisan)",
+        "playbook": {
+            "identification": {
+                "display": "Identification de l'entreprise",
+                "rule": (
+                    "Nom, adresse, numéro SIRET et, pour les travaux de construction, "
+                    "l'assurance décennale (assureur et couverture géographique)."
+                ),
+            },
+            "prix": {
+                "display": "Détail et prix",
+                "rule": (
+                    "Détail des travaux, quantités et prix unitaires, total HT et TTC avec "
+                    "le taux de TVA."
+                ),
+            },
+            "delais": {
+                "display": "Délais et validité",
+                "rule": (
+                    "Date de début, durée ou date de fin des travaux, et durée de validité "
+                    "du devis."
+                ),
+            },
+            "paiement": {
+                "display": "Acompte et paiement",
+                "rule": (
+                    "Montant de l'acompte et échéancier de paiement précisés. Un acompte "
+                    "élevé versé avant tout commencement des travaux est un point de "
+                    "vigilance."
+                ),
+            },
+            "retractation": {
+                "display": "Droit de rétractation",
+                "rule": (
+                    "Si le devis est signé hors de l'entreprise (à domicile, démarchage), "
+                    "le client dispose de 14 jours pour se rétracter et un formulaire de "
+                    "rétractation doit être fourni (sauf réparation urgente demandée par "
+                    "le client)."
+                ),
+            },
+            "garanties": {
+                "display": "Garanties",
+                "rule": (
+                    "Mention des garanties applicables selon les travaux : parfait "
+                    "achèvement (1 an), bon fonctionnement (2 ans), décennale (10 ans)."
+                ),
+            },
+        },
+        "weights": {
+            "identification": 20, "prix": 20, "delais": 15, "paiement": 15,
+            "retractation": 15, "garanties": 15,
+        },
+        "standard_clauses": {
+            "Révision du prix": "Conditions dans lesquelles le prix peut évoluer.",
+            "Pénalités de retard de l'entreprise": (
+                "Indemnisation du client si les travaux ne sont pas terminés à temps."
+            ),
+            "Réception des travaux": (
+                "Procès-verbal de réception, point de départ des garanties."
+            ),
+        },
+    },
     "general": {
         "label": "Contrat général (playbook standard)",
         "playbook": {
@@ -380,6 +592,30 @@ ENVIRONMENT_POINTS = {
             "la loi AGEC impose d'informer le consommateur sur la réparabilité ou "
             "la durabilité et sur la disponibilité des pièces détachées. Non "
             "applicable à un service ou à des produits non concernés."
+        ),
+    },
+    "bail_habitation": {
+        "Performance énergétique (DPE) et décence": (
+            "Vérifier la classe énergétique indiquée au DPE annexé. Un logement classé G "
+            "n'est plus considéré comme décent pour un bail signé ou renouvelé depuis le "
+            "1er janvier 2025 ; même règle pour la classe F à partir de 2028 et E à partir "
+            "de 2034 (calendrier susceptible d'évoluer). Le loyer d'un logement classé F "
+            "ou G ne peut plus être augmenté (révision, relocation) depuis août 2022."
+        ),
+    },
+    "devis_travaux": {
+        "Gestion des déchets de chantier": (
+            "Pour les travaux de construction, de rénovation, de démolition et de "
+            "jardinage, le devis doit indiquer (loi AGEC) une estimation de la quantité "
+            "de déchets, les modalités de leur gestion et de leur enlèvement, les "
+            "installations de collecte prévues et une estimation des coûts associés. "
+            "Non applicable à d'autres prestations."
+        ),
+        "Rénovation énergétique et certification RGE": (
+            "Pour des travaux de rénovation énergétique financés par des aides "
+            "publiques (MaPrimeRénov', certificats d'économies d'énergie), l'entreprise "
+            "doit en principe être certifiée RGE : vérifier la mention sur le devis. Non "
+            "applicable à d'autres travaux."
         ),
     },
     "general": {
@@ -613,9 +849,9 @@ def _build_approfondi_schema(contract_type: str) -> dict:
     return _add_environment_to_schema(schema, contract_type, "approfondi")
 
 
-SYSTEM_PROMPT = """Tu es un assistant juridique spécialisé dans l'audit de contrats B2B \
-(baux commerciaux, contrats de prestation, NDA, CGV/CGU) pour des juristes et avocats en \
-droit français.
+SYSTEM_PROMPT = """Tu es un assistant juridique spécialisé dans l'audit de contrats en \
+droit français : contrats professionnels (baux commerciaux, prestations, NDA, CGV/CGU) et \
+contrats de particuliers (bail d'habitation, contrat de travail, devis de travaux).
 
 RÈGLES STRICTES (anti-hallucination) :
 1. Analyse UNIQUEMENT le texte du contrat fourni dans le message utilisateur. \

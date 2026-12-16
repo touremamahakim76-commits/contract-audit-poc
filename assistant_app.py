@@ -20,6 +20,7 @@ Les versions existantes ne changent pas de rôle : app.py (outil pro avec
 comptes) et demo_app.py (démo commerciale).
 """
 
+import hmac
 import os
 import time
 
@@ -32,13 +33,17 @@ import contract_type_detector
 import environment_view
 import guide
 import legal_gate
+import photo_ocr
 import quality_filter
+import recap
 import security
+import stats
+import tools_view
 import triage
 import ui_theme
 import usage_limits
 from analyzer import CONTRACT_TYPES, AnalyzerError, ContractAnalyzer
-from chat_assistant import ChatAssistant, ChatContext, ChatError, analysis_summary_for_chat
+from chat_assistant import LANGUAGES, ChatAssistant, ChatContext, ChatError, analysis_summary_for_chat
 from legifrance import LegifranceClient
 from pdf_processor import PDFProcessingError, extract_text_from_pdf
 from security import SecurityError
@@ -57,6 +62,7 @@ CONFIDENCE_LABEL = {
     "faible": "🔴 Confiance faible — à vérifier absolument",
 }
 CONTRACT_TYPE_KEYS = list(CONTRACT_TYPES.keys())
+PRIVATE_TYPES = ("bail_habitation", "contrat_travail", "devis_travaux", "cgv_cgu", "general")
 
 # Toutes les clés de session de l'assistant commencent par "a_" : un seul
 # préfixe à effacer lors d'une réinitialisation ou d'une expiration.
@@ -118,6 +124,15 @@ def render_sidebar() -> None:
         used = usage_limits.used_today(client_hash())
         st.caption(f"Réponses utilisées aujourd'hui : {used} / {usage_limits.MAX_DAILY_AI_CALLS_PER_CLIENT}")
         st.divider()
+        st.markdown("**Affichage des réponses**")
+        st.toggle("Facile à lire", key="a_easy",
+                  help="Phrases courtes, mots simples, termes juridiques expliqués.")
+        lang = st.selectbox("Langue des réponses", list(LANGUAGES), format_func=LANGUAGES.get, key="a_lang")
+        if lang != "fr":
+            st.caption("La détection des situations urgentes fonctionne mieux si vous décrivez "
+                       "votre situation en français.")
+        render_recap_download()
+        st.divider()
         compliance.render_lawyer_button()
         with st.expander("Aide juridique gratuite"):
             render_resources([triage.R["point_justice"], triage.R["service_public"],
@@ -132,6 +147,30 @@ def render_sidebar() -> None:
         if st.button("🔒 Confidentialité et mentions légales", use_container_width=True):
             st.session_state["a_view"] = "privacy"
             st.rerun()
+
+
+def render_recap_download() -> None:
+    """Fiche PDF de la session : générée à la demande, jamais conservée."""
+    situation = st.session_state.get("a_situation")
+    if situation is None:
+        return
+    triage_result = st.session_state.get("a_triage")
+    contract = st.session_state.get("a_contract")
+    pdf = recap.build_recap_pdf(
+        situation_text=triage.situation_context(situation),
+        level=getattr(triage_result, "level", "normal"),
+        resources=getattr(triage_result, "resources", []),
+        analysis=contract["result"] if contract else None,
+        contract_label=CONTRACT_TYPES[contract["type"]]["label"] if contract else "",
+        conversations={k: st.session_state.get(f"a_chat_{k}", []) for k in ("general", "contrat")},
+        partner_name=ui_theme.partner()["name"],
+    )
+    if st.download_button("📄 Télécharger ma fiche récapitulative", data=pdf,
+                          file_name="fiche-recapitulative.pdf", mime="application/pdf",
+                          use_container_width=True,
+                          help="Votre situation, l'orientation et les réponses, à montrer à un "
+                               "professionnel. Le fichier n'est pas conservé par le service."):
+        log("tool_used", tool="recap_pdf")
 
 
 # --------------------------------------------------------------------------
@@ -208,6 +247,8 @@ def render_orientation() -> bool:
         st.markdown("#### Ces interlocuteurs peuvent vous aider, souvent gratuitement")
         render_resources(result.resources)
         compliance.render_lawyer_button()
+        with st.expander("📍 Trouver une aide gratuite près de chez moi"):
+            tools_view.render_nearby(log)
         return False
 
     if result.level == "urgent":
@@ -236,8 +277,9 @@ def render_orientation() -> bool:
 # Chat
 # --------------------------------------------------------------------------
 
-def render_assistant_message(msg: dict) -> None:
+def render_assistant_message(msg: dict, feedback_key: str | None = None, mode: str = "") -> None:
     st.markdown(msg["content"])
+    ui_theme.listen_button(msg["content"], msg.get("language", "fr"))
     if msg.get("blocked"):
         if msg.get("resources"):
             render_resources(msg["resources"])
@@ -254,18 +296,34 @@ def render_assistant_message(msg: dict) -> None:
     if msg.get("orient"):
         st.info("Pour une réponse adaptée à votre cas, adressez-vous à un professionnel.", icon="👩‍⚖️")
     st.caption(compliance.ANSWER_FOOTER)
+    if feedback_key:
+        render_feedback(msg, feedback_key, mode)
+
+
+def render_feedback(msg: dict, key: str, mode: str) -> None:
+    """👍/👎 anonyme : seuls le mode, l'avis et le niveau de confiance sont journalisés."""
+    if msg.get("feedback"):
+        st.caption("Merci pour votre avis." if msg["feedback"] == "up" else
+                   "Merci : votre avis nous aide à améliorer l'assistant.")
+        return
+    st.caption("Cette réponse vous a-t-elle aidé ?")
+    value = st.feedback("thumbs", key=key)
+    if value is not None:
+        msg["feedback"] = "up" if value == 1 else "down"
+        log("answer_feedback", mode=mode, value=msg["feedback"], confidence=msg.get("confidence", "?"))
+        st.rerun()
 
 
 def render_chat(key: str, ctx: ChatContext, placeholder: str) -> None:
     history_key = f"a_chat_{key}"
     messages = st.session_state.setdefault(history_key, [])
 
-    for msg in messages:
+    for i, msg in enumerate(messages):
         with st.chat_message(msg["role"]):
             if msg["role"] == "user":
                 st.markdown(msg["content"])
             else:
-                render_assistant_message(msg)
+                render_assistant_message(msg, None if msg.get("blocked") else f"a_fb_{key}_{i}", key)
 
     question = st.chat_input(placeholder, key=f"a_input_{key}", max_chars=quality_filter.MAX_QUESTION_CHARS)
     if not question:
@@ -309,6 +367,7 @@ def render_chat(key: str, ctx: ChatContext, placeholder: str) -> None:
         "sources": response.sources,
         "resources": response.resources,
         "orient": response.orient_professional,
+        "language": ctx.language,
     })
     st.rerun()
 
@@ -342,29 +401,85 @@ def get_public_pdf_text(uploaded_file) -> tuple[str | None, Exception | None]:
     return entry[1], entry[2]
 
 
+def render_photo_input() -> tuple[str | None, str]:
+    """Photos → texte via Gemini (1 crédit), contrôlé comme un PDF. Mis en cache en session."""
+    cached = st.session_state.get("a_photo_text")
+    if cached:
+        st.success(f"Texte lu sur {cached[1]}.", icon="📷")
+        with st.expander("Vérifier le texte lu"):
+            st.text(cached[0][:5000])
+        if st.button("Reprendre d'autres photos"):
+            st.session_state.pop("a_photo_text")
+            st.rerun()
+        return cached[0], cached[1]
+
+    st.caption(f"Jusqu'à {photo_ocr.MAX_IMAGES} photos (JPEG, PNG, WebP), dans l'ordre des pages. "
+               "Photographiez chaque page bien à plat et en pleine lumière. La lecture utilise "
+               "1 réponse de votre quota du jour.")
+    photos = st.file_uploader("Photos du contrat", type=["jpg", "jpeg", "png", "webp"],
+                              accept_multiple_files=True, key="a_photos")
+    if not photos or not st.button("Lire les photos", type="primary"):
+        return None, ""
+    decision = usage_limits.consume(client_hash())
+    if not decision.allowed:
+        st.error(decision.message)
+        return None, ""
+    images = []
+    for f in photos:
+        security.sanitize_filename(f.name)
+        mime = "image/jpeg" if f.type in ("image/jpg", "image/pjpeg") else f.type
+        images.append((f.getvalue(), mime))
+    with st.spinner("Lecture des photos…"):
+        try:
+            text = photo_ocr.transcribe(images, api_key=os.getenv("GEMINI_API_KEY", ""))
+            text = security.sanitize_extracted_text(text)
+            if security.detect_prompt_injection(text):
+                raise SecurityError("Le contenu de ces photos ressemble à une tentative de manipulation de l'outil.")
+        except (photo_ocr.PhotoError, SecurityError) as e:
+            log("photo_rejected", reason=type(e).__name__)
+            st.error(str(e))
+            return None, ""
+    label = f"{len(images)} photo{'s' if len(images) > 1 else ''}"
+    log("photo_transcribed", pages=len(images))
+    st.session_state["a_photo_text"] = (text, label)
+    st.rerun()
+    return None, ""  # pragma: no cover (st.rerun interrompt l'exécution)
+
+
 def render_contract_tab(situation: triage.Situation) -> None:
     contract = st.session_state.get("a_contract")
 
     if contract is None:
-        st.write("Téléversez votre contrat (PDF, 15 pages maximum) : l'assistant repère les "
-                 "clauses sensibles, puis vous pouvez lui poser des questions dessus.")
+        st.write("Envoyez votre contrat (PDF ou photos) : l'assistant repère les clauses "
+                 "sensibles, puis vous pouvez lui poser des questions dessus.")
         if situation.profile == "particulier":
-            st.caption("Les grilles d'analyse sont conçues pour des contrats professionnels (bail "
-                       "commercial, prestation, confidentialité, CGV). Pour un bail d'habitation, "
-                       "l'ADIL de votre département vous conseille gratuitement.")
-        uploaded = st.file_uploader("Votre contrat (PDF)", type=["pdf"], key="a_upload")
-        if uploaded is None:
-            return
-        text, error = get_public_pdf_text(uploaded)
-        if error is not None:
-            log("pdf_rejected", reason=type(error).__name__)
-            st.error(str(error))
-            return
+            st.caption("Grilles disponibles pour vous : bail d'habitation, contrat de travail, "
+                       "devis de travaux, conditions générales de vente. Pour un conseil "
+                       "personnalisé sur un logement, l'ADIL de votre département est gratuite.")
+        source = st.radio("Format", ["PDF", "Photos du document"], horizontal=True, key="a_source")
+        if source == "PDF":
+            uploaded = st.file_uploader("Votre contrat (PDF)", type=["pdf"], key="a_upload")
+            if uploaded is None:
+                return
+            filename = uploaded.name
+            text, error = get_public_pdf_text(uploaded)
+            if error is not None:
+                log("pdf_rejected", reason=type(error).__name__)
+                st.error(str(error))
+                return
+        else:
+            text, filename = render_photo_input()
+            if text is None:
+                return
 
         detection = contract_type_detector.detect(text)
+        keys = CONTRACT_TYPE_KEYS
+        if situation.profile == "particulier":
+            keys = [k for k in CONTRACT_TYPE_KEYS if k in PRIVATE_TYPES] + \
+                   [k for k in CONTRACT_TYPE_KEYS if k not in PRIVATE_TYPES]
         contract_type = st.selectbox(
-            "Type de contrat", CONTRACT_TYPE_KEYS, format_func=lambda k: CONTRACT_TYPES[k]["label"],
-            index=CONTRACT_TYPE_KEYS.index(detection.contract_type),
+            "Type de contrat", keys, format_func=lambda k: CONTRACT_TYPES[k]["label"],
+            index=keys.index(detection.contract_type),
         )
         if not st.button("Analyser le contrat", type="primary"):
             return
@@ -383,9 +498,10 @@ def render_contract_tab(situation: triage.Situation) -> None:
                 return
         log("analysis_completed", contract_type=contract_type, score=result.get("score_risque_global"))
         st.session_state["a_contract"] = {
-            "filename": uploaded.name, "type": contract_type, "text": text, "result": result,
+            "filename": filename, "type": contract_type, "text": text, "result": result,
         }
         st.session_state.pop("a_pdf_cache", None)
+        st.session_state.pop("a_photo_text", None)
         st.rerun()
 
     result = contract["result"]
@@ -414,15 +530,20 @@ def render_contract_tab(situation: triage.Situation) -> None:
         document_text=contract["text"],
         contract_type=contract["type"],
         analysis_summary=analysis_summary_for_chat(result),
+        **reading_prefs(),
     )
     render_chat("contrat", ctx, "Ex. : que se passe-t-il si je veux résilier avant la fin ?")
+
+
+def reading_prefs() -> dict:
+    return {"easy_read": bool(st.session_state.get("a_easy")), "language": st.session_state.get("a_lang", "fr")}
 
 
 def render_general_tab(situation: triage.Situation) -> None:
     if get_legifrance() is None:
         st.caption("Mode limité : les textes officiels ne sont pas connectés, l'assistant répond "
                    "sans citer d'article de loi.")
-    ctx = ChatContext(mode="general", situation=triage.situation_context(situation))
+    ctx = ChatContext(mode="general", situation=triage.situation_context(situation), **reading_prefs())
     render_chat("general", ctx, "Posez votre question juridique…")
 
 
@@ -430,8 +551,30 @@ def render_general_tab(situation: triage.Situation) -> None:
 # Main
 # --------------------------------------------------------------------------
 
+def stats_requested() -> bool:
+    """Page de statistiques : ?stats=<STATS_TOKEN>. Désactivée si la variable est absente."""
+    token = os.getenv("STATS_TOKEN", "")
+    given = st.query_params.get("stats", "")
+    return bool(token) and len(token) >= 16 and hmac.compare_digest(given.encode(), token.encode())
+
+
+def render_stats_page() -> None:
+    st.title("Statistiques d'usage (anonymes)")
+    st.caption("Calculées depuis le journal du serveur : aucune question, réponse ni contrat. "
+               "Sur l'hébergement gratuit, le journal repart de zéro à chaque redémarrage.")
+    summary = stats.summarize(stats.read_logs())
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Visiteurs distincts", summary.unique_clients)
+    c2.metric("Réponses données", summary.events.get("question_answered", 0))
+    c3.metric("Réponses jugées utiles", f"{summary.satisfaction} %" if summary.satisfaction is not None else "—")
+    st.code(stats.format_summary(summary), language=None)
+
+
 def main() -> None:
     ui_theme.apply_theme()
+    if stats_requested():
+        render_stats_page()
+        return
     now = time.time()
     if security.is_session_expired(st.session_state.get("_last_activity"), now):
         reset_session(keep_consent=False)
@@ -477,14 +620,22 @@ def main() -> None:
         return
 
     st.title("Votre assistant")
-    if situation.has_document:
-        tab_contract, tab_general = st.tabs(["📄 Mon contrat", "💬 Question générale"])
-    else:
-        tab_general, tab_contract = st.tabs(["💬 Question générale", "📄 Analyser un contrat"])
-    with tab_contract:
+    labels = {"contract": "📄 Mon contrat" if situation.has_document else "📄 Analyser un contrat",
+              "general": "💬 Question", "calc": "🧮 Calculs", "letters": "✉️ Courriers",
+              "nearby": "📍 Aide près de chez moi"}
+    order = (["contract", "general"] if situation.has_document else ["general", "contract"]) + \
+            ["calc", "letters", "nearby"]
+    tabs = dict(zip(order, st.tabs([labels[k] for k in order])))
+    with tabs["contract"]:
         render_contract_tab(situation)
-    with tab_general:
+    with tabs["general"]:
         render_general_tab(situation)
+    with tabs["calc"]:
+        tools_view.render_calculators(log)
+    with tabs["letters"]:
+        tools_view.render_letters(log)
+    with tabs["nearby"]:
+        tools_view.render_nearby(log)
 
 
 if __name__ == "__main__":

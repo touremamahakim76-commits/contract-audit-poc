@@ -77,6 +77,18 @@ services:
         sync: false
       - key: PISTE_CLIENT_SECRET
         sync: false
+      # Page de statistiques anonymes : https://<site>/?stats=<STATS_TOKEN>
+      # (valeur générée par Render, visible dans l'onglet Environment).
+      - key: STATS_TOKEN
+        generateValue: true
+      # Marque blanche (facultatif) : nom et sous-titre du partenaire.
+      # Le logo doit être un fichier du dépôt (PARTNER_LOGO_PATH=static/logo.png).
+      - key: PARTNER_NAME
+        sync: false
+      - key: PARTNER_TAGLINE
+        sync: false
+      - key: PARTNER_LOGO_PATH
+        sync: false
 
 # --------------------------------------------------------------------------
 # Déployer la VERSION COMPLÈTE (app.py) au lieu de la démo :

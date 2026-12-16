@@ -14,6 +14,9 @@ d'où une pile de polices système.
 
 import base64
 import html
+import json
+import os
+import re
 
 import streamlit as st
 import streamlit.components.v1 as components
@@ -117,6 +120,7 @@ h1, h2, h3 {{ letter-spacing: -0.02em; }}
   width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
   background: linear-gradient(135deg, var(--aj-blue), var(--aj-navy)); color: var(--aj-accent);
 }}
+.aj-brand-logo {{ width: 40px; height: 40px; object-fit: contain; border-radius: 10px; }}
 .aj-brand-name {{ font-weight: 700; font-size: 1.05rem; line-height: 1.15; }}
 .aj-brand-sub {{ font-size: .78rem; opacity: .7; }}
 
@@ -211,12 +215,90 @@ def apply_theme() -> None:
     components.html(_FORCE_FRENCH, height=0)
 
 
+# --------------------------------------------------------------------------
+# Marque blanche (partenaire : mairie, association, maison France services…)
+# --------------------------------------------------------------------------
+# Variables d'environnement, toutes facultatives :
+#   PARTNER_NAME       nom affiché (« proposé par … »)
+#   PARTNER_TAGLINE    remplace le sous-titre
+#   PARTNER_LOGO_PATH  fichier local PNG, JPEG ou SVG (≤ 300 Ko). Il est intégré
+#                      en data: URI, seule source d'image autorisée par la CSP.
+
+_LOGO_MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".svg": "image/svg+xml"}
+MAX_LOGO_BYTES = 300 * 1024
+
+
+def partner() -> dict:
+    name = os.getenv("PARTNER_NAME", "").strip()[:80]
+    tagline = os.getenv("PARTNER_TAGLINE", "").strip()[:120]
+    return {"name": name, "tagline": tagline, "logo": _partner_logo()}
+
+
+def _partner_logo() -> str:
+    path = os.getenv("PARTNER_LOGO_PATH", "").strip()
+    if not path:
+        return ""
+    mime = _LOGO_MIME.get(os.path.splitext(path)[1].lower())
+    try:
+        if not mime or os.path.getsize(path) > MAX_LOGO_BYTES:
+            return ""
+        with open(path, "rb") as f:
+            return f"data:{mime};base64," + base64.b64encode(f.read()).decode()
+    except OSError:
+        return ""
+
+
 def render_brand() -> None:
     """Logo et nom du service, en tête de la barre latérale."""
+    p = partner()
+    sub = esc(p["tagline"]) if p["tagline"] else "Information gratuite · droit français"
+    if p["name"]:
+        sub += f'<br>Proposé par <b>{esc(p["name"])}</b>'
+    mark = (f'<img class="aj-brand-logo" src="{p["logo"]}" alt="">' if p["logo"]
+            else f'<div class="aj-brand-mark">{icon("scale", 22)}</div>')
     st.html(
         '<div class="aj-brand">'
-        f'<div class="aj-brand-mark">{icon("scale", 22)}</div>'
+        f"{mark}"
         '<div><div class="aj-brand-name">Assistant juridique</div>'
-        '<div class="aj-brand-sub">Information gratuite · droit français</div></div>'
+        f'<div class="aj-brand-sub">{sub}</div></div>'
         "</div>"
+    )
+
+
+# --------------------------------------------------------------------------
+# Lecture à voix haute (synthèse vocale du navigateur, rien n'est envoyé)
+# --------------------------------------------------------------------------
+
+SPEECH_LANG = {"fr": "fr-FR", "en": "en-GB", "es": "es-ES", "ar": "ar-SA", "pt": "pt-PT", "tr": "tr-TR"}
+
+
+def speech_text(markdown_text: str) -> str:
+    """Texte débarrassé de la mise en forme Markdown, pour la lecture."""
+    t = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", markdown_text or "")
+    t = re.sub(r"[*_`#>|]+", "", t)
+    return re.sub(r"\s+", " ", t).strip()[:6000]
+
+
+def listen_button(markdown_text: str, language: str = "fr") -> None:
+    """Bouton « Écouter » / « Arrêter » utilisant speechSynthesis (local au navigateur)."""
+    payload = json.dumps({"text": speech_text(markdown_text), "lang": SPEECH_LANG.get(language, "fr-FR")})
+    components.html(
+        f"""
+<button id="b" style="font:500 14px system-ui,sans-serif;padding:6px 14px;border-radius:999px;
+ border:1px solid rgba(128,128,128,.45);background:transparent;color:#2D5AA8;cursor:pointer">
+ 🔊 Écouter</button>
+<script>
+const d = {payload};
+const b = document.getElementById("b");
+const synth = window.speechSynthesis;
+if (!synth) {{ b.disabled = true; b.textContent = "Lecture non disponible"; }}
+b.onclick = () => {{
+  if (synth.speaking) {{ synth.cancel(); b.textContent = "🔊 Écouter"; return; }}
+  const u = new SpeechSynthesisUtterance(d.text);
+  u.lang = d.lang; u.rate = 0.95;
+  u.onend = () => {{ b.textContent = "🔊 Écouter"; }};
+  synth.speak(u); b.textContent = "⏹ Arrêter";
+}};
+</script>""",
+        height=44,
     )

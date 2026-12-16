@@ -199,7 +199,7 @@ streamlit run assistant_app.py
 ```bash
 python eval/run_eval.py          # 52 cas hors ligne (gratuit, déterministe)
 python eval/run_eval.py --live   # + 7 cas avec appels Gemini réels
-python -m pytest tests           # tests unitaires (quotas, Légifrance simulé, pipeline)
+python -m pytest tests           # 75 tests (quotas, Légifrance simulé, pipeline, outils, interface)
 ```
 
 À relancer après **chaque** modification des prompts, des filtres ou du modèle.
@@ -226,6 +226,47 @@ Ajoutez un cas dans `eval/cases.yaml` pour chaque problème constaté en product
 - **À tenir à jour** : transposition française de la directive (UE) 2024/825
   (allégations environnementales) en cours ; calendrier des logements énergivores
   (G 2025, F 2028, E 2034) susceptible d'évoluer. Contenu à faire relire par un juriste.
+
+### 🧰 Outils pour les particuliers
+
+| Fonction | Fichier | IA ? | Ce qui est conservé |
+|---|---|---|---|
+| Grilles bail d'habitation, contrat de travail, devis de travaux | `analyzer.py` | oui | rien |
+| Contrat en photo (JPEG, PNG, WebP, 6 pages max) | `photo_ocr.py` | oui (1 crédit) | rien |
+| Calculateurs : rétractation (jours fériés inclus), préavis du locataire, révision IRL, restitution du dépôt de garantie | `calculators.py` | non | rien |
+| Modèles de courriers (rétractation, remboursement, congé, dépôt de garantie, mise en demeure), en Word ou texte | `letters.py` | non | rien |
+| Lieux d'aide gratuite par code postal (point-justice, MJD, ADIL) — annuaire officiel service-public.fr | `nearby.py` | non | rien (seul le département est envoyé) |
+| Fiche récapitulative PDF de la session | `recap.py` | non | rien (générée à la demande) |
+| Mode « facile à lire », réponses en 6 langues, lecture à voix haute (synthèse vocale du navigateur) | `chat_assistant.py`, `ui_theme.py` | — | rien |
+| Avis 👍/👎 sur chaque réponse | `assistant_app.py` | non | métadonnée anonyme dans le journal |
+
+⚖️ Les règles des calculateurs, des grilles et des modèles de courriers ont été
+vérifiées en décembre 2026, mais **doivent être relues par un avocat** avant
+l'ouverture au public (voir la checklist).
+
+### 📊 Statistiques d'usage anonymes
+
+    python stats.py                # résumé du journal local
+    python stats.py export.log     # résumé d'un export des logs Render
+
+En ligne : `https://<votre-site>/?stats=<STATS_TOKEN>` (page désactivée si la
+variable est absente ou fait moins de 16 caractères). Sur l'offre gratuite de
+Render, le journal repart de zéro à chaque redémarrage.
+
+### 🏷️ Marque blanche (partenaires)
+
+Variables facultatives : `PARTNER_NAME` (« Proposé par … »), `PARTNER_TAGLINE`
+(sous-titre) et `PARTNER_LOGO_PATH` (PNG, JPEG ou SVG du dépôt, 300 Ko max ;
+intégré en `data:` car la politique de sécurité interdit les images externes).
+Le nom du partenaire apparaît aussi sur la fiche récapitulative.
+
+### 📚 Textes officiels (Légifrance)
+
+Pour que l'assistant cite les articles de loi en vigueur, créez un compte
+gratuit sur [piste.gouv.fr](https://piste.gouv.fr), abonnez une application à
+l'API Légifrance, puis renseignez `PISTE_CLIENT_ID` et `PISTE_CLIENT_SECRET`
+dans Render. Sans ces clés, l'assistant fonctionne en « mode limité » et ne
+cite aucun article.
 
 ### Avant la mise en ligne : checklist
 
@@ -340,8 +381,8 @@ démarrage), et prévoir un disque pour `audit.log`.
 
 ## Playbooks de contrôle appliqués
 
-5 playbooks distincts (Bail commercial, NDA, Contrat de prestation, CGV/CGU,
-Général) sont définis dans `analyzer.py` (`CONTRACT_TYPES`) — consultables en
+8 playbooks distincts (Bail commercial, NDA, Contrat de prestation, CGV/CGU,
+Bail d'habitation, Contrat de travail, Devis de travaux, Général) sont définis dans `analyzer.py` (`CONTRACT_TYPES`) — consultables en
 détail dans l'application, sidebar → "Playbooks de contrôle". Pour les
 ajuster à vos propres standards internes, éditez directement ce dictionnaire
 (règles, pondérations de risque, clauses standards attendues par type).

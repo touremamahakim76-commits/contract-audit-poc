@@ -39,6 +39,21 @@ KEYWORDS = {
         "cgv", "cgu", "consommateur", "code de la consommation",
         "droit de rétractation", "données personnelles", "rgpd",
     ],
+    "bail_habitation": [
+        "bail d'habitation", "résidence principale", "6 juillet 1989", "89-462",
+        "logement meublé", "locaux d'habitation", "indice de référence des loyers",
+        "état des lieux", "dépôt de garantie", "locataire",
+    ],
+    "contrat_travail": [
+        "contrat de travail", "salarié", "employeur", "période d'essai",
+        "convention collective", "rémunération brute", "durée du travail",
+        "contrat à durée indéterminée", "contrat à durée déterminée",
+        "heures supplémentaires",
+    ],
+    "devis_travaux": [
+        "devis", "assurance décennale", "siret", "main d'œuvre", "main d'oeuvre",
+        "chantier", "validité du devis", "bon pour accord", "travaux", "acompte",
+    ],
 }
 
 

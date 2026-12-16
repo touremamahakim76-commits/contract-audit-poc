@@ -91,6 +91,41 @@ class ChatContext:
     document_text: str = ""                 # mode contrat
     contract_type: str = ""                 # clé analyzer.CONTRACT_TYPES
     analysis_summary: str = ""              # synthèse de l'analyse (mode contrat)
+    easy_read: bool = False                 # mode « facile à lire »
+    language: str = "fr"                    # clé de LANGUAGES
+
+
+# Langues de réponse proposées. Le raisonnement juridique reste fondé sur le
+# droit français ; seule la langue de rédaction change.
+LANGUAGES = {
+    "fr": "Français",
+    "en": "English",
+    "es": "Español",
+    "ar": "العربية",
+    "pt": "Português",
+    "tr": "Türkçe",
+}
+
+EASY_READ_INSTRUCTION = (
+    "STYLE « FACILE À LIRE » : phrases courtes (15 mots maximum), un seul message par "
+    "phrase, mots courants. Explique chaque terme juridique entre parenthèses. Termine par "
+    "une liste « Ce que vous pouvez faire » de 3 étapes au plus."
+)
+
+
+def style_instructions(ctx: "ChatContext") -> list[str]:
+    """Consignes de forme ajoutées au prompt (lisibilité, langue)."""
+    out = []
+    if ctx.easy_read:
+        out.append(EASY_READ_INSTRUCTION)
+    if ctx.language and ctx.language != "fr" and ctx.language in LANGUAGES:
+        out.append(
+            f"LANGUE DE RÉPONSE : rédige le champ « reponse » en {LANGUAGES[ctx.language]}. "
+            "Garde en français, entre parenthèses, les noms d'organismes, de documents "
+            "et de procédures (ex. : « mise en demeure »), pour que l'utilisateur puisse "
+            "les présenter tels quels."
+        )
+    return out
 
 
 @dataclass
@@ -159,6 +194,7 @@ class ChatAssistant:
                 lines.append(f"{who} : {_neutralize(msg['content'][:MAX_HISTORY_MESSAGE_CHARS])}")
             parts.append("HISTORIQUE RÉCENT :\n<<<\n" + "\n".join(lines) + "\n>>>")
         parts.append(f"QUESTION :\n<<<\n{_neutralize(question)}\n>>>")
+        parts.extend(style_instructions(ctx))
         return "\n\n".join(parts)
 
     # ------------------------------------------------------------ Gemini

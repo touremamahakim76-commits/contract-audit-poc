@@ -39,6 +39,10 @@ WORKDIR /app
 # 1. Dépendances Python d'abord : cette couche n'est reconstruite que si
 #    requirements.txt change (build plus rapide au quotidien).
 COPY requirements.txt ./
+# Police Unicode pour la fiche récapitulative PDF (recap.py).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/*
 RUN pip install --no-cache-dir -r requirements.txt
 
 # 2. Binaire Caddy récupéré à l'étape 1.
