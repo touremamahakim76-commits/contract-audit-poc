@@ -16,10 +16,10 @@ import categories
 import usage_limits
 from ui_theme import esc, glass_stack, glass_tile, icon
 
-# Clé sans le préfixe "a_" : « Recommencer » ne réaffiche pas l'accueil.
+# Clé sans le préfixe "a_" : reset_session() ne la touche pas ; go_home() la retire.
 GUIDE_SEEN_KEY = "guide_seen"
 
-# Valeurs de départ du questionnaire (préfixe "a_" : effacées par « Recommencer »).
+# Valeurs de départ du questionnaire (préfixe "a_" : effacées au retour à l'accueil).
 PREFILL_DOMAIN_KEY = "a_prefill_domain"
 PREFILL_SUMMARY_KEY = "a_prefill_summary"
 PENDING_QUESTION_KEY = "a_pending_question"

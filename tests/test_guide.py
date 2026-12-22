@@ -52,6 +52,18 @@ def test_category_preselects_domain(app):
     assert app.selectbox[0].value == "urbanisme"
 
 
+@pytest.mark.parametrize("key", ["a_home_top", "a_home_side"])
+def test_home_button_returns_to_home_and_clears_prefill(app, key):
+    app.button(key="ex_0").click().run()
+    assert "Décrivez votre situation" in _titles(app)
+    app.button(key=key).click().run()
+    assert not app.exception
+    assert app.button(key="home_start") is not None
+    assert guide.PENDING_QUESTION_KEY not in app.session_state
+    app.button(key="home_start").click().run()
+    assert app.text_area[0].value == ""
+
+
 def test_guide_reachable_from_sidebar_and_back(app):
     app.button(key="home_start").click().run()
     next(b for b in app.sidebar.button if b.label == "📖 Guide d'utilisation").click().run()

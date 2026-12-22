@@ -146,9 +146,9 @@ def render_sidebar() -> None:
         if st.button("📖 Guide d'utilisation", use_container_width=True):
             st.session_state["a_view"] = "guide"
             st.rerun()
-        if st.button("🔄 Recommencer", use_container_width=True):
-            reset_session()
-            st.rerun()
+        if st.button("🏠 Accueil · nouvelle question", use_container_width=True, key="a_home_side",
+                     help="Revenir à l'accueil. La conversation en cours est effacée."):
+            go_home()
         if st.button("🔒 Confidentialité et mentions légales", use_container_width=True):
             st.session_state["a_view"] = "privacy"
             st.rerun()
@@ -198,7 +198,16 @@ def render_recap_download() -> None:
 # Étape 2 : cadrage
 # --------------------------------------------------------------------------
 
+def go_home() -> None:
+    """Retour à l'accueil : efface la session en cours (jamais conservée)."""
+    reset_session()
+    st.session_state.pop(guide.GUIDE_SEEN_KEY, None)
+    st.rerun()
+
+
 def render_cadrage() -> None:
+    if st.button("← Accueil", key="a_home_top"):
+        go_home()
     st.title("Décrivez votre situation")
     st.write(
         "Quelques questions pour comprendre votre besoin, repérer une éventuelle "
