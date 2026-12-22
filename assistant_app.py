@@ -41,9 +41,11 @@ import stats
 import tools_view
 import triage
 import ui_theme
+from ui_theme import esc, icon
 import usage_limits
 from analyzer import CONTRACT_TYPES, AnalyzerError, ContractAnalyzer
-from chat_assistant import LANGUAGES, ChatAssistant, ChatContext, ChatError, analysis_summary_for_chat
+from chat_assistant import (ACTIONS, FACT_KEYS, LANGUAGES, ChatAssistant, ChatContext, ChatError,
+                            analysis_summary_for_chat)
 from legifrance import LegifranceClient
 from pdf_processor import PDFProcessingError, extract_text_from_pdf
 from security import SecurityError
@@ -124,14 +126,17 @@ def render_sidebar() -> None:
         used = usage_limits.used_today(client_hash())
         st.caption(f"Réponses utilisées aujourd'hui : {used} / {usage_limits.MAX_DAILY_AI_CALLS_PER_CLIENT}")
         st.divider()
-        st.markdown("**Affichage des réponses**")
-        st.toggle("Facile à lire", key="a_easy",
-                  help="Phrases courtes, mots simples, termes juridiques expliqués.")
-        lang = st.selectbox("Langue des réponses", list(LANGUAGES), format_func=LANGUAGES.get, key="a_lang")
-        if lang != "fr":
-            st.caption("La détection des situations urgentes fonctionne mieux si vous décrivez "
-                       "votre situation en français.")
-        render_recap_download()
+        if st.session_state.get("a_situation") is not None:
+            with st.expander("🗂️ Mon dossier", expanded=bool(st.session_state.get("a_facts"))):
+                render_dossier()
+        with st.expander("⚙️ Préférences"):
+            st.toggle("Facile à lire", key="a_easy",
+                      help="Phrases courtes, mots simples, termes juridiques expliqués.")
+            lang = st.selectbox("Langue des réponses", list(LANGUAGES), format_func=LANGUAGES.get,
+                                key="a_lang")
+            if lang != "fr":
+                st.caption("La détection des situations urgentes fonctionne mieux si vous décrivez "
+                           "votre situation en français.")
         st.divider()
         compliance.render_lawyer_button()
         with st.expander("Aide juridique gratuite"):
@@ -149,6 +154,21 @@ def render_sidebar() -> None:
             st.rerun()
 
 
+def render_dossier() -> None:
+    """Faits retenus pendant la session (jamais conservés) + fiche récapitulative."""
+    facts = st.session_state.get("a_facts", {})
+    if facts:
+        for k, v in facts.items():
+            st.markdown(f"**{FACT_KEYS.get(k, k)}** : {v}")
+        st.caption("Retenu pendant la session pour remplir vos courriers et calculs, puis effacé.")
+        if st.button("Effacer ces informations", key="a_facts_clear"):
+            st.session_state.pop("a_facts", None)
+            st.rerun()
+    else:
+        st.caption("Les dates et montants que vous donnez à l'assistant apparaîtront ici.")
+    render_recap_download()
+
+
 def render_recap_download() -> None:
     """Fiche PDF de la session : générée à la demande, jamais conservée."""
     situation = st.session_state.get("a_situation")
@@ -163,6 +183,7 @@ def render_recap_download() -> None:
         analysis=contract["result"] if contract else None,
         contract_label=CONTRACT_TYPES[contract["type"]]["label"] if contract else "",
         conversations={k: st.session_state.get(f"a_chat_{k}", []) for k in ("general", "contrat")},
+        facts={FACT_KEYS.get(k, k): v for k, v in st.session_state.get("a_facts", {}).items()},
         partner_name=ui_theme.partner()["name"],
     )
     if st.download_button("📄 Télécharger ma fiche récapitulative", data=pdf,
@@ -187,10 +208,14 @@ def render_cadrage() -> None:
 
     with st.form("cadrage"):
         profile = st.radio("Vous êtes", list(triage.PROFILES), format_func=triage.PROFILES.get, horizontal=True)
-        domain = st.selectbox("Votre question concerne", list(triage.DOMAINS),
+        domains = list(triage.DOMAINS)
+        prefill_domain = st.session_state.get(guide.PREFILL_DOMAIN_KEY)
+        domain = st.selectbox("Votre question concerne", domains,
+                              index=domains.index(prefill_domain) if prefill_domain in domains else 0,
                               format_func=lambda k: triage.DOMAINS[k].label)
         summary = st.text_area(
             "En quelques phrases, que se passe-t-il ?",
+            value=st.session_state.get(guide.PREFILL_SUMMARY_KEY, ""),
             max_chars=triage.MAX_SUMMARY_CHARS,
             placeholder="Ex. : mon bailleur commercial veut augmenter le loyer de 20 % au bout de 3 ans.",
             help="N'indiquez ni nom, ni adresse, ni numéro (sécurité sociale, IBAN…).",
@@ -277,25 +302,82 @@ def render_orientation() -> bool:
 # Chat
 # --------------------------------------------------------------------------
 
+@st.dialog("Agir maintenant", width="large")
+def tool_dialog(action: str) -> None:
+    """Outil ouvert depuis une solution, pré-rempli avec le dossier de la session."""
+    facts = st.session_state.get("a_facts", {})
+    st.markdown(f"#### {ACTIONS.get(action, 'Outil')}")
+    if action.startswith("courrier_"):
+        tools_view.render_letters(log, template=action.removeprefix("courrier_"), facts=facts,
+                                  prefix="a_dlg_letter")
+    elif action.startswith("calcul_"):
+        tools_view.render_calculators(log, choice=action.removeprefix("calcul_"), facts=facts,
+                                      prefix="a_dlg_calc")
+    else:
+        tools_view.render_nearby(log, prefix="a_dlg_nearby")
+
+
+def _solution_html(n: int, sol: dict) -> str:
+    tags = "".join(f'<span class="aj-tag">{esc(t)}</span>' for t in (sol.get("cout"), sol.get("delai")) if t)
+    if sol.get("base_legale"):
+        ref = esc(sol["base_legale"])
+        law = f'<a href="{esc(sol["url"])}" target="_blank">{ref}</a>' if sol.get("url") else ref
+        tags += f'<span class="aj-tag law">📜 {law}</span>'
+    return (
+        f'<div class="aj-sol"><div class="aj-sol-head"><span class="aj-sol-num">0{n}</span>'
+        f'<h6>{esc(sol.get("titre", ""))}</h6></div><p>{esc(sol.get("explication", ""))}</p>'
+        f'<div class="aj-tags">{tags}</div></div>'
+    )
+
+
 def render_assistant_message(msg: dict, feedback_key: str | None = None, mode: str = "") -> None:
-    st.markdown(msg["content"])
-    ui_theme.listen_button(msg["content"], msg.get("language", "fr"))
     if msg.get("blocked"):
+        st.markdown(msg["content"])
         if msg.get("resources"):
             render_resources(msg["resources"])
         return
-    st.caption(CONFIDENCE_LABEL.get(msg.get("confidence", "faible"), ""))
+
+    if msg.get("summary"):
+        st.html(f'<p class="aj-lead">{esc(msg["summary"])}</p>')
+    if msg.get("clarifying"):
+        st.html(f'<div class="aj-ask">{icon("message", 18)}<span><b>Pour être plus précis :</b> '
+                f'{esc(msg["clarifying"])}</span></div>')
+    st.markdown(msg.get("text", msg["content"]))
     for w in msg.get("warnings", []):
         st.warning(w, icon="⚠️")
-    if msg.get("sources"):
-        with st.expander("Sources officielles"):
-            for s in msg["sources"]:
-                st.markdown(f"- [{s.ref}]({s.url})")
-    if msg.get("resources"):
-        render_resources(msg["resources"])
+
+    sources = msg.get("sources") or []
+    if sources:
+        with st.expander(f"📜 Ce que dit la loi — {len(sources)} texte{'s' if len(sources) > 1 else ''} officiel"
+                         f"{'s' if len(sources) > 1 else ''}"):
+            for src in sources:
+                excerpt = src.text[:600] + ("…" if len(src.text) > 600 else "")
+                st.html(f'<div class="aj-quote">« {esc(excerpt)} »<small><a href="{esc(src.url)}" '
+                        f'target="_blank">{esc(src.ref)}</a> — version en vigueur, Légifrance</small></div>')
+
+    solutions = msg.get("solutions") or []
+    if solutions:
+        st.markdown("**Vos solutions possibles**")
+        for j, sol in enumerate(solutions, start=1):
+            st.html(_solution_html(j, sol))
+            action = sol.get("action", "aucune")
+            if feedback_key and action in ACTIONS:
+                if st.button(ACTIONS[action], key=f"{feedback_key}_act_{j}", icon=":material/bolt:"):
+                    log("tool_opened", tool=action, mode=mode)
+                    tool_dialog(action)
+    if msg.get("next_step"):
+        st.html(f'<div class="aj-next">{icon("arrow", 18)}<span><b>Prochaine étape :</b> '
+                f'{esc(msg["next_step"])}</span></div>')
+
     if msg.get("orient"):
         st.info("Pour une réponse adaptée à votre cas, adressez-vous à un professionnel.", icon="👩‍⚖️")
-    st.caption(compliance.ANSWER_FOOTER)
+    if msg.get("resources"):
+        with st.expander("Qui peut vous aider"):
+            render_resources(msg["resources"])
+
+    spoken = " ".join(x for x in (msg.get("summary"), msg.get("text", msg["content"]), msg.get("next_step")) if x)
+    ui_theme.listen_button(spoken, msg.get("language", "fr"))
+    st.caption(CONFIDENCE_LABEL.get(msg.get("confidence", "faible"), "") + " · " + compliance.ANSWER_FOOTER)
     if feedback_key:
         render_feedback(msg, feedback_key, mode)
 
@@ -326,6 +408,9 @@ def render_chat(key: str, ctx: ChatContext, placeholder: str) -> None:
                 render_assistant_message(msg, None if msg.get("blocked") else f"a_fb_{key}_{i}", key)
 
     question = st.chat_input(placeholder, key=f"a_input_{key}", max_chars=quality_filter.MAX_QUESTION_CHARS)
+    if not question and key == "general":
+        # Exemple choisi sur l'accueil : posé automatiquement une fois.
+        question = st.session_state.pop(guide.PENDING_QUESTION_KEY, None)
     if not question:
         return
 
@@ -356,11 +441,18 @@ def render_chat(key: str, ctx: ChatContext, placeholder: str) -> None:
             messages.append({"role": "assistant", "content": str(e), "blocked": True})
             st.rerun()
 
-    log("question_answered", mode=key, confidence=response.confidence,
+    log("question_answered", mode=key, confidence=response.confidence, solutions=len(response.solutions),
         regenerated=response.regenerated, sources=len(response.sources), orient=response.orient_professional)
+    if response.facts:
+        st.session_state.setdefault("a_facts", {}).update(response.facts)
     messages.append({
         "role": "assistant",
-        "content": response.text,
+        "content": "\n\n".join(x for x in (response.summary, response.text) if x),
+        "text": response.text,
+        "summary": response.summary,
+        "clarifying": response.clarifying,
+        "solutions": response.solutions,
+        "next_step": response.next_step,
         "blocked": response.blocked,
         "confidence": response.confidence,
         "warnings": response.warnings,
@@ -535,6 +627,21 @@ def render_contract_tab(situation: triage.Situation) -> None:
     render_chat("contrat", ctx, "Ex. : que se passe-t-il si je veux résilier avant la fin ?")
 
 
+TOOLS = {"calc": "🧮 Calculs", "letters": "✉️ Courriers", "nearby": "📍 Aide près de chez moi"}
+
+
+def render_tools_tab() -> None:
+    choice = st.segmented_control("Outil", list(TOOLS), format_func=TOOLS.get, default="calc",
+                                  key="a_tool_choice", label_visibility="collapsed")
+    facts = st.session_state.get("a_facts", {})
+    if choice == "letters":
+        tools_view.render_letters(log, facts=facts)
+    elif choice == "nearby":
+        tools_view.render_nearby(log)
+    else:
+        tools_view.render_calculators(log, facts=facts)
+
+
 def reading_prefs() -> dict:
     return {"easy_read": bool(st.session_state.get("a_easy")), "language": st.session_state.get("a_lang", "fr")}
 
@@ -620,22 +727,15 @@ def main() -> None:
         return
 
     st.title("Votre assistant")
-    labels = {"contract": "📄 Mon contrat" if situation.has_document else "📄 Analyser un contrat",
-              "general": "💬 Question", "calc": "🧮 Calculs", "letters": "✉️ Courriers",
-              "nearby": "📍 Aide près de chez moi"}
-    order = (["contract", "general"] if situation.has_document else ["general", "contract"]) + \
-            ["calc", "letters", "nearby"]
-    tabs = dict(zip(order, st.tabs([labels[k] for k in order])))
-    with tabs["contract"]:
-        render_contract_tab(situation)
+    order = ["contract", "general"] if situation.has_document else ["general", "contract"]
+    labels = {"general": "💬 Assistant", "contract": "📄 Document"}
+    tabs = dict(zip(order + ["tools"], st.tabs([labels[k] for k in order] + ["🧰 Outils"])))
     with tabs["general"]:
         render_general_tab(situation)
-    with tabs["calc"]:
-        tools_view.render_calculators(log)
-    with tabs["letters"]:
-        tools_view.render_letters(log)
-    with tabs["nearby"]:
-        tools_view.render_nearby(log)
+    with tabs["contract"]:
+        render_contract_tab(situation)
+    with tabs["tools"]:
+        render_tools_tab()
 
 
 if __name__ == "__main__":

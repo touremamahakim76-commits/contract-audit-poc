@@ -63,6 +63,7 @@ def build_recap_pdf(
     contract_label: str = "",
     conversations: dict[str, list[dict]] | None = None,
     partner_name: str = "",
+    facts: dict | None = None,
 ) -> bytes:
     font = _font()
     base = getSampleStyleSheet()
@@ -83,6 +84,11 @@ def build_recap_pdf(
         Paragraph("Orientation", h2),
         Paragraph(_p(LEVEL_LABEL.get(level, level)), body),
     ]
+
+    if facts:
+        story.append(Paragraph("Informations retenues", h2))
+        for label, value in facts.items():
+            story.append(Paragraph(_p(f"• {label} : {value}"), body))
 
     if resources:
         story.append(Paragraph("Où trouver de l'aide", h2))
@@ -118,6 +124,13 @@ def build_recap_pdf(
                 story.append(Paragraph(_p("Question : " + m["content"]), q))
             else:
                 story.append(Paragraph(_p(m["content"]), body))
+                for n, sol in enumerate(m.get("solutions") or [], start=1):
+                    line = f"Solution {n} : {sol.get('titre', '')} — {sol.get('explication', '')}"
+                    if sol.get("base_legale"):
+                        line += f" (base légale : {sol['base_legale']})"
+                    story.append(Paragraph(_p(line), body))
+                if m.get("next_step"):
+                    story.append(Paragraph(_p("Prochaine étape : " + m["next_step"]), body))
 
     story += [
         Spacer(1, 0.6 * cm),

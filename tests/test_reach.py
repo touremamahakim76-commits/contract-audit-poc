@@ -140,7 +140,7 @@ def test_tools_tabs_and_preferences_appear(assistant):
     at = assistant
     assert not at.exception
     labels = [t.label for t in at.tabs]
-    assert labels[2:] == ["🧮 Calculs", "✉️ Courriers", "📍 Aide près de chez moi"]
+    assert labels == ["💬 Assistant", "📄 Document", "🧰 Outils"]
     assert at.sidebar.toggle(key="a_easy") is not None
     assert at.sidebar.selectbox(key="a_lang").value == "fr"
     assert any(b.label.startswith("📄 Télécharger ma fiche") for b in at.sidebar.get("download_button"))

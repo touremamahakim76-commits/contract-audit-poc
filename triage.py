@@ -101,6 +101,11 @@ R = {
         "0 808 800 700",
         "https://france-renov.gouv.fr",
     ),
+    "urbanisme_mairie": Resource(
+        "Service urbanisme de la mairie",
+        "Permis de construire, déclaration préalable de travaux et règlement "
+        "d'urbanisme (PLU) applicable à votre terrain",
+    ),
     "mairie": Resource(
         "Mairie",
         "Nuisances (bruit, odeurs), insalubrité ou pollution locale : le maire "
@@ -140,6 +145,10 @@ DOMAINS = {
     "environnement": Domain(
         "Environnement et énergie (DPE, rénovation, nuisances, pollution)", True,
         ("france_renov", "adil", "mairie", "point_justice"),
+    ),
+    "urbanisme": Domain(
+        "Urbanisme et construction (permis, travaux, litige avec un artisan)", True,
+        ("urbanisme_mairie", "adil", "point_justice"),
     ),
     "autre_contrat": Domain("Autre contrat ou obligation", True, ("point_justice", "avocat")),
     # Hors périmètre : enjeux trop lourds ou trop personnels pour une

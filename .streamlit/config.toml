@@ -43,20 +43,14 @@ toolbarMode = "minimal"
 gatherUsageStats = false
 
 # --------------------------------------------------------------------------
-# Thème — palette professionnelle (bleu marine, sobre), clair ET sombre.
-# L'utilisateur bascule entre les deux via le menu ⋮ > Settings > Theme.
-# Pour personnaliser les couleurs d'un cabinet, il suffit de changer les
-# valeurs hexadécimales ci-dessous.
+# Thème — éditorial et sobre : blanc cassé, noir doux, vert profond comme
+# seule couleur d'accent (voir ui_theme.py). Thème clair imposé : les
+# illustrations en verre et les cartes sont conçues pour un fond clair.
 # --------------------------------------------------------------------------
 
-[theme.light]
-primaryColor = "#1B3A6B"
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F2F4F7"
-textColor = "#1A1A1A"
-
-[theme.dark]
-primaryColor = "#5B8DEF"
-backgroundColor = "#0E1420"
-secondaryBackgroundColor = "#1A2233"
-textColor = "#E8EAED"
+[theme]
+base = "light"
+primaryColor = "#0B3D2E"
+backgroundColor = "#FAFAF9"
+secondaryBackgroundColor = "#F1F1EE"
+textColor = "#141413"
